@@ -10,8 +10,7 @@
       "package": "com.creditlens.app"
     },
     "plugins": [
-      "expo-router",
-      "expo-sqlite"
+      "expo-router"
     ],
     "experiments": {
       "typedRoutes": true
