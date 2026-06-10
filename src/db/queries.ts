@@ -10,13 +10,17 @@ export function setSetting(key: string, value: string) {
   getDb().runSync('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)', [key, value]);
 }
 
-export function getAllSettings(): { budget_amount: number; cycle_start_day: number } {
+export function getAllSettings(): { budget_amount: number; salary_month: number } {
   const rows = getDb().getAllSync<{ key: string; value: string }>('SELECT key, value FROM settings');
   const map: Record<string, string> = {};
   for (const r of rows) map[r.key] = r.value;
+
+  const nextMonth = new Date().getMonth() + 2;
+  const defaultSalaryMonth = nextMonth > 12 ? 1 : nextMonth;
+
   return {
     budget_amount: parseFloat(map.budget_amount ?? '0') || 0,
-    cycle_start_day: parseInt(map.cycle_start_day ?? '2', 10) || 2,
+    salary_month: parseInt(map.salary_month ?? String(defaultSalaryMonth), 10),
   };
 }
 

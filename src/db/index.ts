@@ -38,10 +38,12 @@ export function initDb() {
     );
   `);
 
-  // Seed default settings if first launch
   const count = db.getFirstSync<{ c: number }>('SELECT COUNT(*) as c FROM settings')?.c ?? 0;
   if (count === 0) {
     db.runSync("INSERT INTO settings VALUES ('budget_amount', '0')");
-    db.runSync("INSERT INTO settings VALUES ('cycle_start_day', '2')");
+    // salary_month: 1-12, default to next calendar month
+    const nextMonth = new Date().getMonth() + 2; // getMonth() is 0-indexed, +1 for 1-indexed, +1 for next
+    const salaryMonth = nextMonth > 12 ? 1 : nextMonth;
+    db.runSync(`INSERT INTO settings VALUES ('salary_month', '${salaryMonth}')`);
   }
 }

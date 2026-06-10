@@ -9,17 +9,19 @@ import { useStore } from '../src/store';
 import { colors, sp, r } from '../src/theme';
 
 export default function AddTransaction() {
-  const { cards, addTransaction } = useStore();
+  const { cards, addTransaction, lastCardId, setLastCardId } = useStore();
   const router = useRouter();
+
+  // Default to last used card, then first card
+  const defaultCard = lastCardId && cards.find((c) => c.id === lastCardId)
+    ? lastCardId
+    : cards[0]?.id ?? '';
 
   const [amount, setAmount] = useState('');
   const [merchant, setMerchant] = useState('');
   const [note, setNote] = useState('');
-  const [cardId, setCardId] = useState(cards[0]?.id ?? '');
-  const [date, setDate] = useState(() => {
-    const d = new Date();
-    return d.toISOString().slice(0, 10); // YYYY-MM-DD
-  });
+  const [cardId, setCardId] = useState(defaultCard);
+  const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
 
   const canSave = amount.length > 0 && merchant.trim().length > 0 && cardId;
 
@@ -30,6 +32,7 @@ export default function AddTransaction() {
 
     const txDate = new Date(date + 'T12:00:00');
     addTransaction(cardId, amt, merchant.trim(), note.trim() || null, txDate);
+    setLastCardId(cardId); // remember for next time
     router.back();
   }
 
@@ -52,7 +55,6 @@ export default function AddTransaction() {
 
   return (
     <View style={styles.root}>
-      {/* Top bar */}
       <View style={styles.topBar}>
         <TouchableOpacity onPress={() => router.back()} style={styles.closeBtn}>
           <Ionicons name="close" size={24} color={colors.text} />
@@ -64,7 +66,7 @@ export default function AddTransaction() {
       </View>
 
       <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
-        {/* Amount — big and prominent */}
+        {/* Amount */}
         <View style={styles.amountWrap}>
           <Text style={styles.rupee}>₹</Text>
           <TextInput
@@ -97,7 +99,7 @@ export default function AddTransaction() {
             {cards.map((c) => (
               <TouchableOpacity
                 key={c.id}
-                style={[styles.cardChip, c.id === cardId && styles.cardChipOn, c.id === cardId && { borderColor: c.color }]}
+                style={[styles.cardChip, c.id === cardId && { borderColor: c.color, borderWidth: 1.5 }]}
                 onPress={() => setCardId(c.id)}
               >
                 <View style={[styles.chipDot, { backgroundColor: c.color }]} />
@@ -116,18 +118,17 @@ export default function AddTransaction() {
             placeholder="YYYY-MM-DD"
             placeholderTextColor={colors.textTer}
             selectionColor={colors.primary}
-            keyboardType={Platform.OS === 'ios' ? 'default' : 'default'}
           />
-          <Text style={styles.dateFmt}>Format: YYYY-MM-DD (e.g. {new Date().toISOString().slice(0, 10)})</Text>
+          <Text style={styles.dateFmt}>e.g. {new Date().toISOString().slice(0, 10)}</Text>
         </Field>
 
-        {/* Note (optional) */}
+        {/* Note */}
         <Field label="Note (optional)">
           <TextInput
             style={styles.input}
             value={note}
             onChangeText={setNote}
-            placeholder="e.g. monthly subscription, annual fee…"
+            placeholder="e.g. annual fee, one-off purchase…"
             placeholderTextColor={colors.textTer}
             selectionColor={colors.primary}
           />
@@ -164,7 +165,6 @@ const styles = StyleSheet.create({
   dateFmt: { fontSize: 11, color: colors.textTer },
   cardScroll: { marginHorizontal: -sp.xs },
   cardChip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: sp.md, height: 40, borderRadius: r.full, backgroundColor: colors.surface, marginRight: sp.sm, borderWidth: 1.5, borderColor: 'transparent' },
-  cardChipOn: { backgroundColor: colors.surface },
   chipDot: { width: 8, height: 8, borderRadius: r.full },
   chipText: { fontSize: 14, color: colors.textSec, fontWeight: '500' },
   chipTextOn: { color: colors.text, fontWeight: '700' },

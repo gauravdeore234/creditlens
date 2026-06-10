@@ -7,26 +7,27 @@ import { useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useStore } from '../../src/store';
 import { colors, sp, r, CARD_COLORS } from '../../src/theme';
+import { getMonthName } from '../../src/utils/cycle';
+
+const MONTHS = Array.from({ length: 12 }, (_, i) => ({ num: i + 1, name: getMonthName(i + 1).slice(0, 3) }));
 
 export default function Settings() {
-  const { budgetAmount, cycleStartDay, cards, saveSettings, addCard, editCard, removeCard } = useStore();
+  const { budgetAmount, salaryMonth, cards, saveSettings, addCard, editCard, removeCard } = useStore();
 
   const [budget, setBudget] = useState('');
-  const [cycleDay, setCycleDay] = useState(2);
+  const [selectedMonth, setSelectedMonth] = useState(1);
 
-  // Add card modal
   const [showAdd, setShowAdd] = useState(false);
   const [newName, setNewName] = useState('');
 
-  // Edit card modal
   const [editId, setEditId] = useState<string | null>(null);
   const [editName, setEditName] = useState('');
   const [editColor, setEditColor] = useState('');
 
   useFocusEffect(useCallback(() => {
     setBudget(budgetAmount > 0 ? String(budgetAmount) : '');
-    setCycleDay(cycleStartDay);
-  }, [budgetAmount, cycleStartDay]));
+    setSelectedMonth(salaryMonth);
+  }, [budgetAmount, salaryMonth]));
 
   function handleSave() {
     const amount = parseFloat(budget.replace(/,/g, '').trim());
@@ -34,7 +35,7 @@ export default function Settings() {
       Alert.alert('Invalid budget', 'Enter a valid amount greater than 0.');
       return;
     }
-    saveSettings(amount, cycleDay);
+    saveSettings(amount, selectedMonth);
     Alert.alert('Saved', 'Your settings have been updated.');
   }
 
@@ -58,7 +59,7 @@ export default function Settings() {
   }
 
   function confirmRemove(id: string, name: string) {
-    Alert.alert('Remove card', `Remove "${name}" and all its transactions in this cycle?`, [
+    Alert.alert('Remove card', `Remove "${name}" and all its transactions?`, [
       { text: 'Cancel', style: 'cancel' },
       { text: 'Remove', style: 'destructive', onPress: () => removeCard(id) },
     ]);
@@ -82,18 +83,21 @@ export default function Settings() {
           />
         </Field>
 
-        <Field label={`Billing cycle starts on the ${cycleDay}${ord(cycleDay)}`}>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.dayScroll}>
-            {Array.from({ length: 28 }, (_, i) => i + 1).map((d) => (
+        <Field label="Salary month — expenses this month are payable from">
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.monthScroll}>
+            {MONTHS.map((m) => (
               <TouchableOpacity
-                key={d}
-                style={[styles.dayChip, d === cycleDay && styles.dayChipOn]}
-                onPress={() => setCycleDay(d)}
+                key={m.num}
+                style={[styles.monthChip, m.num === selectedMonth && styles.monthChipOn]}
+                onPress={() => setSelectedMonth(m.num)}
               >
-                <Text style={[styles.dayText, d === cycleDay && styles.dayTextOn]}>{d}</Text>
+                <Text style={[styles.monthText, m.num === selectedMonth && styles.monthTextOn]}>{m.name}</Text>
               </TouchableOpacity>
             ))}
           </ScrollView>
+          <Text style={styles.monthHint}>
+            Dashboard will show: "Payable in {getMonthName(selectedMonth)}'s salary"
+          </Text>
         </Field>
 
         <TouchableOpacity style={styles.saveBtn} onPress={handleSave}>
@@ -214,23 +218,17 @@ const bs = StyleSheet.create({
   fieldLabel: { fontSize: 13, color: colors.textSec, fontWeight: '500' },
 });
 
-function ord(n: number) {
-  if (n === 1 || n === 21) return 'st';
-  if (n === 2 || n === 22) return 'nd';
-  if (n === 3 || n === 23) return 'rd';
-  return 'th';
-}
-
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
   content: { padding: sp.lg, paddingTop: 56, paddingBottom: 40 },
   heading: { fontSize: 24, fontWeight: '800', color: colors.text, marginBottom: sp.lg },
   input: { height: 48, backgroundColor: colors.surfaceHigh, borderRadius: r.md, paddingHorizontal: sp.md, fontSize: 16, color: colors.text, borderWidth: 1, borderColor: colors.border },
-  dayScroll: { marginHorizontal: -sp.xs },
-  dayChip: { width: 40, height: 40, borderRadius: r.full, backgroundColor: colors.surfaceHigh, alignItems: 'center', justifyContent: 'center', marginRight: 6 },
-  dayChipOn: { backgroundColor: colors.primary },
-  dayText: { fontSize: 13, color: colors.textSec, fontWeight: '500' },
-  dayTextOn: { color: colors.text, fontWeight: '700' },
+  monthScroll: { marginHorizontal: -sp.xs },
+  monthChip: { paddingHorizontal: sp.md, height: 38, borderRadius: r.full, backgroundColor: colors.surfaceHigh, alignItems: 'center', justifyContent: 'center', marginRight: 6 },
+  monthChipOn: { backgroundColor: colors.primary },
+  monthText: { fontSize: 13, color: colors.textSec, fontWeight: '500' },
+  monthTextOn: { color: colors.text, fontWeight: '700' },
+  monthHint: { fontSize: 11, color: colors.textTer, marginTop: 2 },
   saveBtn: { backgroundColor: colors.primary, height: 48, borderRadius: r.md, alignItems: 'center', justifyContent: 'center' },
   saveBtnText: { color: colors.text, fontSize: 15, fontWeight: '600' },
   noCards: { fontSize: 13, color: colors.textTer, textAlign: 'center', paddingVertical: sp.sm },

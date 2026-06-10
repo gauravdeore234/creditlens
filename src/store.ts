@@ -21,9 +21,9 @@ export interface Summary {
 interface Store {
   // Settings
   budgetAmount: number;
-  cycleStartDay: number;
+  salaryMonth: number; // 1-12
   loadSettings: () => void;
-  saveSettings: (budget: number, cycleDay: number) => void;
+  saveSettings: (budget: number, salaryMonth: number) => void;
 
   // Cards
   cards: CardRow[];
@@ -32,31 +32,36 @@ interface Store {
   editCard: (id: string, name: string, color: string) => void;
   removeCard: (id: string) => void;
 
-  // Transactions + summary (recomputed together)
+  // Transactions + summary
   transactions: TxRow[];
   summary: Summary | null;
   loadTransactions: () => void;
   addTransaction: (cardId: string, amount: number, merchant: string, note: string | null, date: Date) => void;
   toggleTx: (id: string, current: number) => void;
   deleteTx: (id: string) => void;
+
+  // Remember last used card for quick re-entry
+  lastCardId: string | null;
+  setLastCardId: (id: string) => void;
 }
 
 export const useStore = create<Store>((set, get) => ({
   budgetAmount: 0,
-  cycleStartDay: 2,
+  salaryMonth: new Date().getMonth() + 2 > 12 ? 1 : new Date().getMonth() + 2,
   cards: [],
   transactions: [],
   summary: null,
+  lastCardId: null,
 
   loadSettings: () => {
     const s = getAllSettings();
-    set({ budgetAmount: s.budget_amount, cycleStartDay: s.cycle_start_day });
+    set({ budgetAmount: s.budget_amount, salaryMonth: s.salary_month });
   },
 
-  saveSettings: (budget, cycleDay) => {
+  saveSettings: (budget, salaryMonth) => {
     setSetting('budget_amount', String(budget));
-    setSetting('cycle_start_day', String(cycleDay));
-    set({ budgetAmount: budget, cycleStartDay: cycleDay });
+    setSetting('salary_month', String(salaryMonth));
+    set({ budgetAmount: budget, salaryMonth });
     get().loadTransactions();
   },
 
@@ -82,11 +87,10 @@ export const useStore = create<Store>((set, get) => ({
   },
 
   loadTransactions: () => {
-    const { budgetAmount, cycleStartDay } = get();
-    const cycle = getCurrentCycle(cycleStartDay);
+    const { budgetAmount } = get();
+    const cycle = getCurrentCycle();
     const txs = getTransactionsInRange(cycle.startISO, cycle.endISO);
 
-    // Compute summary
     const counted = txs.filter((t) => t.is_counted);
     const spent = counted.reduce((s, t) => s + t.amount, 0);
     const remaining = budgetAmount - spent;
@@ -119,4 +123,6 @@ export const useStore = create<Store>((set, get) => ({
     deleteTransaction(id);
     get().loadTransactions();
   },
+
+  setLastCardId: (id) => set({ lastCardId: id }),
 }));

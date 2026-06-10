@@ -6,10 +6,10 @@ import { useStore } from '../../src/store';
 import { SpendRing } from '../../src/components/SpendRing';
 import { CardBar } from '../../src/components/CardBar';
 import { colors, sp, r } from '../../src/theme';
-import { fmtDate, fmtMoney } from '../../src/utils/cycle';
+import { fmtMoney, getMonthName } from '../../src/utils/cycle';
 
 export default function Dashboard() {
-  const { summary, loadTransactions, budgetAmount } = useStore();
+  const { summary, loadTransactions, budgetAmount, salaryMonth } = useStore();
   const router = useRouter();
 
   useFocusEffect(useCallback(() => { loadTransactions(); }, []));
@@ -31,11 +31,7 @@ export default function Dashboard() {
       <View style={styles.header}>
         <View>
           <Text style={styles.heading}>Dashboard</Text>
-          {s && (
-            <Text style={styles.cycle}>
-              {fmtDate(s.cycle.start)} – {fmtDate(s.cycle.end)}
-            </Text>
-          )}
+          <Text style={styles.salaryTag}>Payable in {getMonthName(salaryMonth)}'s salary</Text>
         </View>
         <TouchableOpacity style={styles.addBtn} onPress={() => router.push('/add-transaction')}>
           <Ionicons name="add" size={22} color={colors.text} />
@@ -48,16 +44,14 @@ export default function Dashboard() {
         </View>
       ) : (
         <>
-          {/* Ring */}
           <View style={styles.ringWrap}>
             <SpendRing percent={s?.percent ?? 0} spent={s?.spent ?? 0} budget={s?.budget ?? 0} />
           </View>
 
-          {/* Stats */}
           <View style={styles.statsCard}>
             <StatCell label="Remaining" value={s ? fmtMoney(s.remaining) : '—'} sub={s && s.remaining < 0 ? 'over budget' : 'left'} color={remainColor} />
             <View style={styles.sep} />
-            <StatCell label="Days left" value={s ? String(s.cycle.daysLeft) : '—'} sub="in cycle" />
+            <StatCell label="Days left" value={s ? String(s.cycle.daysLeft) : '—'} sub="in month" />
             <View style={styles.sep} />
             <StatCell
               label="Per day"
@@ -67,7 +61,6 @@ export default function Dashboard() {
             />
           </View>
 
-          {/* Card breakdown */}
           {s && s.byCard.length > 0 && (
             <View style={styles.section}>
               <Text style={styles.sectionLabel}>By card</Text>
@@ -78,7 +71,7 @@ export default function Dashboard() {
           )}
 
           {s && s.transactions?.length === 0 && (
-            <Text style={styles.hint}>No transactions this cycle yet. Tap + to add one.</Text>
+            <Text style={styles.hint}>No transactions this month yet. Tap + to add one.</Text>
           )}
         </>
       )}
@@ -101,7 +94,7 @@ const styles = StyleSheet.create({
   content: { paddingBottom: 40 },
   header: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', paddingHorizontal: sp.lg, paddingTop: 56, paddingBottom: sp.md },
   heading: { fontSize: 24, fontWeight: '800', color: colors.text },
-  cycle: { fontSize: 13, color: colors.textSec, marginTop: 2 },
+  salaryTag: { fontSize: 13, color: colors.primary, fontWeight: '600', marginTop: 3 },
   addBtn: { backgroundColor: colors.primary, width: 40, height: 40, borderRadius: r.full, alignItems: 'center', justifyContent: 'center', marginTop: 4 },
   nudge: { margin: sp.lg, backgroundColor: colors.surface, borderRadius: r.lg, padding: sp.lg },
   nudgeText: { color: colors.textSec, fontSize: 14, lineHeight: 21, textAlign: 'center' },
