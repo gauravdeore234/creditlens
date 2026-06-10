@@ -4,29 +4,14 @@
     "slug": "creditlens",
     "version": "1.0.0",
     "orientation": "portrait",
-    "icon": "./assets/icon.png",
-    "scheme": "creditlens",
     "userInterfaceStyle": "dark",
-    "splash": {
-      "resizeMode": "contain",
-      "backgroundColor": "#0F0F0F"
-    },
-    "ios": {
-      "supportsTablet": false,
-      "bundleIdentifier": "com.creditlens.app"
-    },
+    "scheme": "creditlens",
     "android": {
-      "adaptiveIcon": {
-        "backgroundColor": "#0F0F0F"
-      },
       "package": "com.creditlens.app"
     },
     "plugins": [
       "expo-router",
-      [
-        "expo-sqlite",
-        { "enableFTS": false }
-      ]
+      "expo-sqlite"
     ],
     "experiments": {
       "typedRoutes": true
