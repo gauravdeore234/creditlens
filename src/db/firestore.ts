@@ -1,4 +1,5 @@
 import firestore from '@react-native-firebase/firestore';
+import { currentMonthKey } from '../utils/cycle';
 
 export interface CardRow {
   id: string;
@@ -15,7 +16,7 @@ export interface TxRow {
   amount: number;
   merchant: string;
   note: string | null;
-  transacted_at: string;
+  payable_month: string; // YYYY-MM
   created_at: string;
   is_counted: number;
 }
@@ -24,21 +25,24 @@ const db = () => firestore();
 
 // ─── Settings ────────────────────────────────────────────────────────────────
 
-export async function getAllSettings(uid: string): Promise<{ budget_amount: number; salary_month: number }> {
+export async function getAllSettings(uid: string): Promise<{ budget_amount: number; selected_month: string }> {
   const snap = await db().collection('users').doc(uid).collection('meta').doc('settings').get();
-  const nextMonth = new Date().getMonth() + 2;
-  const defaultSalaryMonth = nextMonth > 12 ? 1 : nextMonth;
-  if (!snap.exists) return { budget_amount: 0, salary_month: defaultSalaryMonth };
+  if (!snap.exists) return { budget_amount: 0, selected_month: currentMonthKey() };
   const data = snap.data()!;
   return {
     budget_amount: data.budget_amount ?? 0,
-    salary_month: data.salary_month ?? defaultSalaryMonth,
+    selected_month: data.selected_month ?? currentMonthKey(),
   };
 }
 
-export async function saveAllSettings(uid: string, budget_amount: number, salary_month: number) {
+export async function saveBudget(uid: string, budget_amount: number) {
   await db().collection('users').doc(uid).collection('meta').doc('settings')
-    .set({ budget_amount, salary_month }, { merge: true });
+    .set({ budget_amount }, { merge: true });
+}
+
+export async function saveSelectedMonth(uid: string, selected_month: string) {
+  await db().collection('users').doc(uid).collection('meta').doc('settings')
+    .set({ selected_month }, { merge: true });
 }
 
 // ─── Cards ───────────────────────────────────────────────────────────────────
@@ -67,13 +71,13 @@ export async function deleteCard(uid: string, id: string) {
 
 // ─── Transactions ─────────────────────────────────────────────────────────────
 
-export async function getTransactionsInRange(uid: string, start: string, end: string): Promise<TxRow[]> {
+// Fetch every transaction for the user, with card name/color joined in.
+// Filtering by payable month is done client-side (personal-scale data), which
+// avoids composite-index setup and gracefully handles legacy rows.
+export async function getAllTransactions(uid: string): Promise<TxRow[]> {
   const [txSnap, cardSnap] = await Promise.all([
     db().collection('users').doc(uid).collection('transactions')
-      .where('transacted_at', '>=', start)
-      .where('transacted_at', '<=', end)
-      .orderBy('transacted_at', 'desc')
-      .get(),
+      .orderBy('created_at', 'desc').get(),
     db().collection('users').doc(uid).collection('cards').get(),
   ]);
 
@@ -83,6 +87,10 @@ export async function getTransactionsInRange(uid: string, start: string, end: st
   return txSnap.docs.map(d => {
     const data = d.data();
     const card = cardMap[data.card_id] ?? { name: 'Unknown', color: '#888888' };
+    // Legacy rows stored an exact transacted_at instead of a payable_month.
+    const payable = data.payable_month
+      ?? (typeof data.transacted_at === 'string' ? data.transacted_at.slice(0, 7) : null)
+      ?? (typeof data.created_at === 'string' ? data.created_at.slice(0, 7) : '');
     return {
       id: d.id,
       card_id: data.card_id,
@@ -91,7 +99,7 @@ export async function getTransactionsInRange(uid: string, start: string, end: st
       amount: data.amount,
       merchant: data.merchant,
       note: data.note ?? null,
-      transacted_at: data.transacted_at,
+      payable_month: payable,
       created_at: data.created_at,
       is_counted: data.is_counted,
     };
@@ -100,12 +108,12 @@ export async function getTransactionsInRange(uid: string, start: string, end: st
 
 export async function insertTransaction(
   uid: string, id: string, cardId: string, amount: number,
-  merchant: string, note: string | null, transactedAt: string,
+  merchant: string, note: string | null, payableMonth: string,
 ) {
   await db().collection('users').doc(uid).collection('transactions').doc(id).set({
     card_id: cardId, amount, merchant,
     note: note ?? null,
-    transacted_at: transactedAt,
+    payable_month: payableMonth,
     created_at: new Date().toISOString(),
     is_counted: 1,
   });

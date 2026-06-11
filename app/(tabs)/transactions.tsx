@@ -62,7 +62,7 @@ export default function Transactions() {
               <View style={styles.rowLeft}>
                 <Text style={styles.merchant} numberOfLines={1}>{item.merchant}</Text>
                 <Text style={styles.meta}>
-                  {new Date(item.transacted_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}
+                  {new Date(item.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}
                   {item.note ? ` · ${item.note}` : ''}
                 </Text>
               </View>

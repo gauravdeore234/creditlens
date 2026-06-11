@@ -7,15 +7,11 @@ import { useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useStore } from '../../src/store';
 import { colors, sp, r, CARD_COLORS } from '../../src/theme';
-import { getMonthName } from '../../src/utils/cycle';
-
-const MONTHS = Array.from({ length: 12 }, (_, i) => ({ num: i + 1, name: getMonthName(i + 1).slice(0, 3) }));
 
 export default function Settings() {
-  const { budgetAmount, salaryMonth, cards, saveSettings, addCard, editCard, removeCard, signOut } = useStore();
+  const { budgetAmount, cards, saveSettings, addCard, editCard, removeCard, signOut } = useStore();
 
   const [budget, setBudget] = useState('');
-  const [selectedMonth, setSelectedMonth] = useState(1);
 
   const [showAdd, setShowAdd] = useState(false);
   const [newName, setNewName] = useState('');
@@ -26,8 +22,7 @@ export default function Settings() {
 
   useFocusEffect(useCallback(() => {
     setBudget(budgetAmount > 0 ? String(budgetAmount) : '');
-    setSelectedMonth(salaryMonth);
-  }, [budgetAmount, salaryMonth]));
+  }, [budgetAmount]));
 
   async function handleSave() {
     const amount = parseFloat(budget.replace(/,/g, '').trim());
@@ -35,7 +30,7 @@ export default function Settings() {
       Alert.alert('Invalid budget', 'Enter a valid amount greater than 0.');
       return;
     }
-    await saveSettings(amount, selectedMonth);
+    await saveSettings(amount);
     Alert.alert('Saved', 'Your settings have been updated.');
   }
 
@@ -90,22 +85,10 @@ export default function Settings() {
           />
         </Field>
 
-        <Field label="Salary month — expenses this month are payable from">
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.monthScroll}>
-            {MONTHS.map((m) => (
-              <TouchableOpacity
-                key={m.num}
-                style={[styles.monthChip, m.num === selectedMonth && styles.monthChipOn]}
-                onPress={() => setSelectedMonth(m.num)}
-              >
-                <Text style={[styles.monthText, m.num === selectedMonth && styles.monthTextOn]}>{m.name}</Text>
-              </TouchableOpacity>
-            ))}
-          </ScrollView>
-          <Text style={styles.monthHint}>
-            Dashboard will show: "Payable in {getMonthName(selectedMonth)}'s salary"
-          </Text>
-        </Field>
+        <Text style={styles.budgetHint}>
+          This monthly budget applies to each payable month. Choose a transaction's payable
+          month when you add it, and switch months from the dashboard.
+        </Text>
 
         <TouchableOpacity style={styles.saveBtn} onPress={handleSave}>
           <Text style={styles.saveBtnText}>Save changes</Text>
@@ -241,6 +224,7 @@ const styles = StyleSheet.create({
   monthText: { fontSize: 13, color: colors.textSec, fontWeight: '500' },
   monthTextOn: { color: colors.text, fontWeight: '700' },
   monthHint: { fontSize: 11, color: colors.textTer, marginTop: 2 },
+  budgetHint: { fontSize: 12, color: colors.textTer, lineHeight: 18 },
   saveBtn: { backgroundColor: colors.primary, height: 48, borderRadius: r.md, alignItems: 'center', justifyContent: 'center' },
   saveBtnText: { color: colors.text, fontSize: 15, fontWeight: '600' },
   noCards: { fontSize: 13, color: colors.textTer, textAlign: 'center', paddingVertical: sp.sm },

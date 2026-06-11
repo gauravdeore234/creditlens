@@ -6,10 +6,12 @@ import {
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useStore } from '../src/store';
+import { MonthPickerModal } from '../src/components/MonthPickerModal';
 import { colors, sp, r } from '../src/theme';
+import { monthKeyLabel, currentMonthKey } from '../src/utils/cycle';
 
 export default function AddTransaction() {
-  const { cards, addTransaction, lastCardId, setLastCardId } = useStore();
+  const { cards, addTransaction, lastCardId, setLastCardId, selectedMonth } = useStore();
   const router = useRouter();
 
   // Default to last used card, then first card
@@ -21,7 +23,9 @@ export default function AddTransaction() {
   const [merchant, setMerchant] = useState('');
   const [note, setNote] = useState('');
   const [cardId, setCardId] = useState(defaultCard);
-  const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
+  // Default the payable month to whatever month the dashboard is currently viewing.
+  const [payableMonth, setPayableMonth] = useState(selectedMonth || currentMonthKey());
+  const [showPicker, setShowPicker] = useState(false);
 
   const canSave = amount.length > 0 && merchant.trim().length > 0 && cardId;
 
@@ -30,8 +34,7 @@ export default function AddTransaction() {
     if (isNaN(amt) || amt <= 0) { Alert.alert('Invalid amount', 'Enter a valid amount.'); return; }
     if (!cardId) { Alert.alert('Select a card', 'Choose which card was used.'); return; }
 
-    const txDate = new Date(date + 'T12:00:00');
-    addTransaction(cardId, amt, merchant.trim(), note.trim() || null, txDate);
+    addTransaction(cardId, amt, merchant.trim(), note.trim() || null, payableMonth);
     setLastCardId(cardId); // remember for next time
     router.back();
   }
@@ -109,17 +112,13 @@ export default function AddTransaction() {
           </ScrollView>
         </Field>
 
-        {/* Date */}
-        <Field label="Date">
-          <TextInput
-            style={styles.input}
-            value={date}
-            onChangeText={setDate}
-            placeholder="YYYY-MM-DD"
-            placeholderTextColor={colors.textTer}
-            selectionColor={colors.primary}
-          />
-          <Text style={styles.dateFmt}>e.g. {new Date().toISOString().slice(0, 10)}</Text>
+        {/* Payable month */}
+        <Field label="Payable in">
+          <TouchableOpacity style={styles.monthSelect} onPress={() => setShowPicker(true)}>
+            <Text style={styles.monthSelectText}>{monthKeyLabel(payableMonth)}</Text>
+            <Ionicons name="chevron-down" size={18} color={colors.textSec} />
+          </TouchableOpacity>
+          <Text style={styles.dateFmt}>Which month's salary this spend comes out of</Text>
         </Field>
 
         {/* Note */}
@@ -134,6 +133,13 @@ export default function AddTransaction() {
           />
         </Field>
       </ScrollView>
+
+      <MonthPickerModal
+        visible={showPicker}
+        value={payableMonth}
+        onSelect={setPayableMonth}
+        onClose={() => setShowPicker(false)}
+      />
     </View>
   );
 }
@@ -163,6 +169,8 @@ const styles = StyleSheet.create({
   fieldLabel: { fontSize: 13, fontWeight: '500', color: colors.textSec },
   input: { height: 48, backgroundColor: colors.surface, borderRadius: r.md, paddingHorizontal: sp.md, fontSize: 16, color: colors.text, borderWidth: 1, borderColor: colors.border },
   dateFmt: { fontSize: 11, color: colors.textTer },
+  monthSelect: { height: 48, backgroundColor: colors.surface, borderRadius: r.md, paddingHorizontal: sp.md, borderWidth: 1, borderColor: colors.border, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  monthSelectText: { fontSize: 16, color: colors.text, fontWeight: '500' },
   cardScroll: { marginHorizontal: -sp.xs },
   cardChip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: sp.md, height: 40, borderRadius: r.full, backgroundColor: colors.surface, marginRight: sp.sm, borderWidth: 1.5, borderColor: 'transparent' },
   chipDot: { width: 8, height: 8, borderRadius: r.full },

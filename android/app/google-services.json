@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "483952000496",
+    "project_id": "creditlens-234",
+    "storage_bucket": "creditlens-234.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:483952000496:android:194090e4d8675671cb3135",
+        "android_client_info": {
+          "package_name": "com.creditlens.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDZiYavYsIlQtxaccXpu8emuBaOSK-VA8M"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

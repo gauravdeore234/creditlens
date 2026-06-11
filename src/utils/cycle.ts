@@ -16,14 +16,34 @@ export function getMonthName(month: number): string {
   return MONTHS[month - 1] ?? '';
 }
 
-// Cycle = current calendar month (1st to last day)
-export function getCurrentCycle(): Cycle {
-  const today = new Date();
-  const start = new Date(today.getFullYear(), today.getMonth(), 1);
-  const end = new Date(today.getFullYear(), today.getMonth() + 1, 0, 23, 59, 59);
+// A "month key" is a YYYY-MM string identifying a payable month.
+export function currentMonthKey(): string {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+}
 
+export function monthKey(year: number, month1to12: number): string {
+  return `${year}-${String(month1to12).padStart(2, '0')}`;
+}
+
+// "2026-06" -> "June 2026"
+export function monthKeyLabel(key: string): string {
+  const [y, m] = key.split('-').map(Number);
+  return `${MONTHS[m - 1] ?? ''} ${y}`;
+}
+
+// Cycle for a given payable month key (1st to last day of that month)
+export function cycleForMonth(key: string): Cycle {
+  const [y, m] = key.split('-').map(Number);
+  const start = new Date(y, m - 1, 1);
+  const end = new Date(y, m, 0, 23, 59, 59);
   const totalDays = end.getDate();
-  const daysLeft = totalDays - today.getDate();
+
+  const cur = currentMonthKey();
+  let daysLeft: number;
+  if (key > cur) daysLeft = totalDays;           // future month — full month ahead
+  else if (key < cur) daysLeft = 0;              // past month — nothing left
+  else daysLeft = totalDays - new Date().getDate(); // current month
 
   return {
     start, end,

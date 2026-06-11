@@ -1,16 +1,18 @@
-import { useCallback } from 'react';
+import { useCallback, useState } from 'react';
 import { View, Text, ScrollView, StyleSheet, RefreshControl, TouchableOpacity } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useStore } from '../../src/store';
 import { SpendRing } from '../../src/components/SpendRing';
 import { CardBar } from '../../src/components/CardBar';
+import { MonthPickerModal } from '../../src/components/MonthPickerModal';
 import { colors, sp, r } from '../../src/theme';
-import { fmtMoney, getMonthName } from '../../src/utils/cycle';
+import { fmtMoney, monthKeyLabel } from '../../src/utils/cycle';
 
 export default function Dashboard() {
-  const { summary, loadTransactions, budgetAmount, salaryMonth } = useStore();
+  const { summary, loadTransactions, budgetAmount, selectedMonth, setSelectedMonth } = useStore();
   const router = useRouter();
+  const [showPicker, setShowPicker] = useState(false);
 
   useFocusEffect(useCallback(() => { loadTransactions(); }, []));
 
@@ -31,12 +33,22 @@ export default function Dashboard() {
       <View style={styles.header}>
         <View>
           <Text style={styles.heading}>Dashboard</Text>
-          <Text style={styles.salaryTag}>Payable in {getMonthName(salaryMonth)}'s salary</Text>
+          <TouchableOpacity style={styles.monthDropdown} onPress={() => setShowPicker(true)}>
+            <Text style={styles.monthDropdownText}>Payable in {monthKeyLabel(selectedMonth)}</Text>
+            <Ionicons name="chevron-down" size={16} color={colors.primary} />
+          </TouchableOpacity>
         </View>
         <TouchableOpacity style={styles.addBtn} onPress={() => router.push('/add-transaction')}>
           <Ionicons name="add" size={22} color={colors.text} />
         </TouchableOpacity>
       </View>
+
+      <MonthPickerModal
+        visible={showPicker}
+        value={selectedMonth}
+        onSelect={setSelectedMonth}
+        onClose={() => setShowPicker(false)}
+      />
 
       {noBudget ? (
         <View style={styles.nudge}>
@@ -94,7 +106,8 @@ const styles = StyleSheet.create({
   content: { paddingBottom: 40 },
   header: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', paddingHorizontal: sp.lg, paddingTop: 56, paddingBottom: sp.md },
   heading: { fontSize: 24, fontWeight: '800', color: colors.text },
-  salaryTag: { fontSize: 13, color: colors.primary, fontWeight: '600', marginTop: 3 },
+  monthDropdown: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 4 },
+  monthDropdownText: { fontSize: 13, color: colors.primary, fontWeight: '600' },
   addBtn: { backgroundColor: colors.primary, width: 40, height: 40, borderRadius: r.full, alignItems: 'center', justifyContent: 'center', marginTop: 4 },
   nudge: { margin: sp.lg, backgroundColor: colors.surface, borderRadius: r.lg, padding: sp.lg },
   nudgeText: { color: colors.textSec, fontSize: 14, lineHeight: 21, textAlign: 'center' },
