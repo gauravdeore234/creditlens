@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <!-- Background -->
+  <rect width="1024" height="1024" rx="224" fill="#0F0F0F"/>
+
+  <!-- Subtle grid -->
+  <g opacity="0.06">
+    <line x1="0" y1="341" x2="1024" y2="341" stroke="#ffffff" stroke-width="1.5"/>
+    <line x1="0" y1="512" x2="1024" y2="512" stroke="#ffffff" stroke-width="1.5"/>
+    <line x1="0" y1="683" x2="1024" y2="683" stroke="#ffffff" stroke-width="1.5"/>
+    <line x1="341" y1="0" x2="341" y2="1024" stroke="#ffffff" stroke-width="1.5"/>
+    <line x1="512" y1="0" x2="512" y2="1024" stroke="#ffffff" stroke-width="1.5"/>
+    <line x1="683" y1="0" x2="683" y2="1024" stroke="#ffffff" stroke-width="1.5"/>
+  </g>
+
+  <!-- Credit card body -->
+  <rect x="170" y="320" width="580" height="365" rx="42" fill="#1A1A2E"/>
+  <rect x="170" y="320" width="580" height="365" rx="42" fill="none" stroke="#6C63FF" stroke-width="6"/>
+
+  <!-- Card top stripe -->
+  <rect x="170" y="400" width="580" height="74" fill="#6C63FF" opacity="0.2"/>
+
+  <!-- Chip -->
+  <rect x="230" y="418" width="80" height="60" rx="12" fill="#6C63FF" opacity="0.65"/>
+  <line x1="230" y1="448" x2="310" y2="448" stroke="#0F0F0F" stroke-width="3" opacity="0.5"/>
+  <line x1="270" y1="418" x2="270" y2="478" stroke="#0F0F0F" stroke-width="3" opacity="0.5"/>
+
+  <!-- Card number dots row 1 -->
+  <circle cx="230" cy="556" r="9" fill="#ffffff" opacity="0.45"/>
+  <circle cx="258" cy="556" r="9" fill="#ffffff" opacity="0.45"/>
+  <circle cx="286" cy="556" r="9" fill="#ffffff" opacity="0.45"/>
+  <circle cx="314" cy="556" r="9" fill="#ffffff" opacity="0.45"/>
+
+  <circle cx="362" cy="556" r="9" fill="#ffffff" opacity="0.45"/>
+  <circle cx="390" cy="556" r="9" fill="#ffffff" opacity="0.45"/>
+  <circle cx="418" cy="556" r="9" fill="#ffffff" opacity="0.45"/>
+  <circle cx="446" cy="556" r="9" fill="#ffffff" opacity="0.45"/>
+
+  <circle cx="494" cy="556" r="9" fill="#ffffff" opacity="0.45"/>
+  <circle cx="522" cy="556" r="9" fill="#ffffff" opacity="0.45"/>
+  <circle cx="550" cy="556" r="9" fill="#ffffff" opacity="0.45"/>
+  <circle cx="578" cy="556" r="9" fill="#ffffff" opacity="0.45"/>
+
+  <!-- Magnifying lens -->
+  <circle cx="650" cy="650" r="168" fill="#0F0F0F"/>
+  <circle cx="650" cy="650" r="168" fill="none" stroke="#6C63FF" stroke-width="26"/>
+  <circle cx="650" cy="650" r="116" fill="#6C63FF" opacity="0.10"/>
+  <!-- Lens handle -->
+  <line x1="782" y1="782" x2="862" y2="862" stroke="#6C63FF" stroke-width="36" stroke-linecap="round"/>
+  <!-- Lens shine -->
+  <circle cx="602" cy="602" r="20" fill="#ffffff" opacity="0.15"/>
+</svg>

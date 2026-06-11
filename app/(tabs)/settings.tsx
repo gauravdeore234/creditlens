@@ -12,7 +12,7 @@ import { getMonthName } from '../../src/utils/cycle';
 const MONTHS = Array.from({ length: 12 }, (_, i) => ({ num: i + 1, name: getMonthName(i + 1).slice(0, 3) }));
 
 export default function Settings() {
-  const { budgetAmount, salaryMonth, cards, saveSettings, addCard, editCard, removeCard } = useStore();
+  const { budgetAmount, salaryMonth, cards, saveSettings, addCard, editCard, removeCard, signOut } = useStore();
 
   const [budget, setBudget] = useState('');
   const [selectedMonth, setSelectedMonth] = useState(1);
@@ -29,14 +29,21 @@ export default function Settings() {
     setSelectedMonth(salaryMonth);
   }, [budgetAmount, salaryMonth]));
 
-  function handleSave() {
+  async function handleSave() {
     const amount = parseFloat(budget.replace(/,/g, '').trim());
     if (!budget || isNaN(amount) || amount <= 0) {
       Alert.alert('Invalid budget', 'Enter a valid amount greater than 0.');
       return;
     }
-    saveSettings(amount, selectedMonth);
+    await saveSettings(amount, selectedMonth);
     Alert.alert('Saved', 'Your settings have been updated.');
+  }
+
+  function confirmSignOut() {
+    Alert.alert('Sign out', 'Are you sure you want to sign out?', [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Sign out', style: 'destructive', onPress: signOut },
+    ]);
   }
 
   function handleAddCard() {
@@ -154,6 +161,11 @@ export default function Settings() {
         </View>
       </Modal>
 
+      {/* Sign out */}
+      <TouchableOpacity style={styles.signOutBtn} onPress={confirmSignOut}>
+        <Text style={styles.signOutText}>Sign out</Text>
+      </TouchableOpacity>
+
       {/* Edit card modal */}
       <Modal visible={!!editId} transparent animationType="slide">
         <View style={styles.overlay}>
@@ -253,4 +265,6 @@ const styles = StyleSheet.create({
   colorRow: { flexDirection: 'row', flexWrap: 'wrap', gap: sp.sm },
   colorChip: { width: 32, height: 32, borderRadius: r.full },
   colorChipOn: { borderWidth: 3, borderColor: colors.text },
+  signOutBtn: { height: 48, borderRadius: r.md, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.danger, marginTop: sp.xs },
+  signOutText: { color: colors.danger, fontWeight: '600', fontSize: 15 },
 });
