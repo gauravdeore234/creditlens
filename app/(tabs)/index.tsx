@@ -63,7 +63,7 @@ export default function Dashboard() {
           <View style={styles.statsCard}>
             <StatCell label="Remaining" value={s ? fmtMoney(s.remaining) : '—'} sub={s && s.remaining < 0 ? 'over budget' : 'left'} color={remainColor} />
             <View style={styles.sep} />
-            <StatCell label="Days left" value={s ? String(s.cycle.daysLeft) : '—'} sub="in month" />
+            <StatCell label="Days left" value={s ? String(s.cycle.daysLeft) : '—'} sub="until due" />
             <View style={styles.sep} />
             <StatCell
               label="Per day"

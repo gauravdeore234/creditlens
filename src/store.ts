@@ -140,7 +140,9 @@ export const useStore = create<Store>((set, get) => ({
       if (!byCardMap[t.card_id]) byCardMap[t.card_id] = { card_name: t.card_name, card_color: t.card_color, spent: 0 };
       byCardMap[t.card_id].spent += t.amount;
     }
-    const byCard = Object.entries(byCardMap).map(([card_id, v]) => ({ card_id, ...v }));
+    const byCard = Object.entries(byCardMap)
+      .map(([card_id, v]) => ({ card_id, ...v }))
+      .sort((a, b) => b.spent - a.spent); // highest contribution to spend first
 
     set({ transactions: txs, summary: { cycle, budget: budgetAmount, spent, remaining, percent, byCard, transactions: txs } });
   },

@@ -39,11 +39,12 @@ export function cycleForMonth(key: string): Cycle {
   const end = new Date(y, m, 0, 23, 59, 59);
   const totalDays = end.getDate();
 
-  const cur = currentMonthKey();
-  let daysLeft: number;
-  if (key > cur) daysLeft = totalDays;           // future month — full month ahead
-  else if (key < cur) daysLeft = 0;              // past month — nothing left
-  else daysLeft = totalDays - new Date().getDate(); // current month
+  // Days left = whole days from today (midnight) to the 1st of the selected month.
+  // Negative (selected month has already started or passed) is clamped to 0.
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const MS_PER_DAY = 24 * 60 * 60 * 1000;
+  const daysLeft = Math.max(0, Math.round((start.getTime() - today.getTime()) / MS_PER_DAY));
 
   return {
     start, end,

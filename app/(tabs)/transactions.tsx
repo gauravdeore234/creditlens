@@ -1,4 +1,4 @@
-import { useCallback } from 'react';
+import { useCallback, useState } from 'react';
 import { View, Text, SectionList, StyleSheet, Switch, TouchableOpacity, Alert, RefreshControl } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -6,21 +6,29 @@ import { useStore, TxRow } from '../../src/store';
 import { colors, sp, r } from '../../src/theme';
 import { fmtMoney } from '../../src/utils/cycle';
 
-interface Section { title: string; color: string; cardTotal: number; data: TxRow[] }
+interface Section { id: string; title: string; color: string; cardTotal: number; collapsed: boolean; data: TxRow[] }
 
 export default function Transactions() {
   const { transactions, cards, loadTransactions, toggleTx, deleteTx } = useStore();
   const router = useRouter();
+  const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
 
   useFocusEffect(useCallback(() => { loadTransactions(); }, []));
+
+  const toggleCollapse = (id: string) =>
+    setCollapsed((prev) => ({ ...prev, [id]: !prev[id] }));
 
   const sections: Section[] = cards
     .filter((c) => transactions.some((t) => t.card_id === c.id))
     .map((c) => {
+      // transactions arrive ordered newest-first, so most recent stays on top
       const data = transactions.filter((t) => t.card_id === c.id);
       const cardTotal = data.filter((t) => t.is_counted).reduce((s, t) => s + t.amount, 0);
-      return { title: c.name, color: c.color, cardTotal, data };
-    });
+      const isCollapsed = !!collapsed[c.id];
+      return { id: c.id, title: c.name, color: c.color, cardTotal, collapsed: isCollapsed, data: isCollapsed ? [] : data };
+    })
+    // highest contribution to spend first
+    .sort((a, b) => b.cardTotal - a.cardTotal);
 
   function confirmDelete(id: string) {
     Alert.alert('Delete transaction', 'Remove this transaction?', [
@@ -51,11 +59,16 @@ export default function Transactions() {
           contentContainerStyle={styles.list}
           refreshControl={<RefreshControl refreshing={false} onRefresh={loadTransactions} tintColor={colors.primary} />}
           renderSectionHeader={({ section }) => (
-            <View style={styles.sectionHead}>
+            <TouchableOpacity style={styles.sectionHead} activeOpacity={0.7} onPress={() => toggleCollapse(section.id)}>
               <View style={[styles.dot, { backgroundColor: section.color }]} />
               <Text style={styles.sectionTitle}>{section.title}</Text>
               <Text style={styles.sectionTotal}>{fmtMoney(section.cardTotal)}</Text>
-            </View>
+              <Ionicons
+                name={section.collapsed ? 'chevron-down' : 'chevron-up'}
+                size={16}
+                color={colors.textTer}
+              />
+            </TouchableOpacity>
           )}
           renderItem={({ item }) => (
             <View style={[styles.row, !item.is_counted && styles.rowDim]}>
