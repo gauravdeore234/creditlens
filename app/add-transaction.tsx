@@ -26,6 +26,16 @@ export default function AddTransaction() {
   // Default the payable month to whatever month the dashboard is currently viewing.
   const [payableMonth, setPayableMonth] = useState(selectedMonth || currentMonthKey());
   const [showPicker, setShowPicker] = useState(false);
+  const [sel, setSel] = useState({ start: 0, end: 0 });
+
+  // Insert an operator/bracket at the cursor (numeric keyboards lack these keys).
+  function insertOp(op: string) {
+    const start = sel.start, end = sel.end;
+    const next = expr.slice(0, start) + op + expr.slice(end);
+    setExpr(next);
+    const caret = start + op.length;
+    setSel({ start: caret, end: caret });
+  }
 
   const resolvedAmount = getCalcResult(expr);
   const isExpression = /[+\-*/×÷()]/.test(expr.trim().slice(1)); // operator after first char
@@ -88,6 +98,8 @@ export default function AddTransaction() {
             style={styles.input}
             value={expr}
             onChangeText={(t) => setExpr(sanitizeExpr(t))}
+            selection={sel}
+            onSelectionChange={(e) => setSel(e.nativeEvent.selection)}
             placeholder="e.g. 1200 or (500+250)*2"
             placeholderTextColor={colors.textTer}
             selectionColor={colors.primary}
@@ -95,6 +107,14 @@ export default function AddTransaction() {
             autoFocus
             returnKeyType="next"
           />
+          {/* Operator bar — numeric keyboard has no + × ÷ ( ) keys */}
+          <View style={styles.opBar}>
+            {['+', '-', '*', '/', '(', ')'].map((op) => (
+              <TouchableOpacity key={op} style={styles.opKey} onPress={() => insertOp(op)} activeOpacity={0.6}>
+                <Text style={styles.opKeyText}>{op === '*' ? '×' : op === '/' ? '÷' : op === '-' ? '−' : op}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
           {isExpression && resolvedAmount !== null && (
             <Text style={styles.calcResult}>= ₹{formatAmount(resolvedAmount)}</Text>
           )}
@@ -218,6 +238,13 @@ const styles = StyleSheet.create({
     paddingHorizontal: sp.md, fontSize: 16, color: colors.text,
     borderWidth: 1, borderColor: colors.border,
   },
+  opBar: { flexDirection: 'row', gap: 6, marginTop: 2 },
+  opKey: {
+    flex: 1, height: 44, borderRadius: r.md,
+    backgroundColor: colors.primary + '22',
+    alignItems: 'center', justifyContent: 'center',
+  },
+  opKeyText: { fontSize: 20, fontWeight: '700', color: colors.primary },
   calcResult: { fontSize: 14, color: colors.primary, fontWeight: '600', paddingHorizontal: sp.xs },
   calcError: { fontSize: 13, color: colors.textTer, paddingHorizontal: sp.xs },
   cardScroll: { marginHorizontal: -sp.xs },
