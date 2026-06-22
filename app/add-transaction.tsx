@@ -87,11 +87,11 @@ export default function AddTransaction() {
           <TextInput
             style={styles.input}
             value={expr}
-            onChangeText={setExpr}
+            onChangeText={(t) => setExpr(sanitizeExpr(t))}
             placeholder="e.g. 1200 or (500+250)*2"
             placeholderTextColor={colors.textTer}
             selectionColor={colors.primary}
-            keyboardType={Platform.OS === 'ios' ? 'numbers-and-punctuation' : 'default'}
+            keyboardType={Platform.OS === 'ios' ? 'numbers-and-punctuation' : 'numeric'}
             autoFocus
             returnKeyType="next"
           />
@@ -169,6 +169,18 @@ export default function AddTransaction() {
       />
     </KeyboardAvoidingView>
   );
+}
+
+// Allow only digits, decimal point, operators and brackets — strip everything
+// else (letters, etc.) so the field can never hold non-numeric text. Normalize
+// the common typed variants to the operators the evaluator understands.
+function sanitizeExpr(input: string): string {
+  return input
+    .replace(/x/gi, '*')
+    .replace(/×/g, '*')
+    .replace(/÷/g, '/')
+    .replace(/−/g, '-')
+    .replace(/[^0-9.+\-*/()]/g, '');
 }
 
 function formatAmount(n: number): string {
