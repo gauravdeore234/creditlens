@@ -6,11 +6,13 @@ import {
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useStore } from '../src/store';
-import { CalcInput, getCalcResult } from '../src/components/CalcInput';
+import { getCalcResult } from '../src/components/CalcInput';
+import { MonthPickerModal } from '../src/components/MonthPickerModal';
+import { monthKeyLabel, currentMonthKey } from '../src/utils/cycle';
 import { colors, sp, r } from '../src/theme';
 
 export default function AddTransaction() {
-  const { cards, addTransaction, lastCardId, setLastCardId } = useStore();
+  const { cards, addTransaction, lastCardId, setLastCardId, selectedMonth } = useStore();
   const router = useRouter();
 
   const defaultCard = lastCardId && cards.find((c) => c.id === lastCardId)
@@ -21,17 +23,19 @@ export default function AddTransaction() {
   const [merchant, setMerchant] = useState('');
   const [note, setNote] = useState('');
   const [cardId, setCardId] = useState(defaultCard);
-  const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
+  // Default the payable month to whatever month the dashboard is currently viewing.
+  const [payableMonth, setPayableMonth] = useState(selectedMonth || currentMonthKey());
+  const [showPicker, setShowPicker] = useState(false);
 
   const resolvedAmount = getCalcResult(expr);
+  const isExpression = /[+\-*/×÷()]/.test(expr.trim().slice(1)); // operator after first char
   const canSave = resolvedAmount !== null && resolvedAmount > 0 && merchant.trim().length > 0 && !!cardId;
 
   function handleSave() {
     if (!resolvedAmount || resolvedAmount <= 0) { Alert.alert('Invalid amount', 'Enter a valid amount.'); return; }
     if (!cardId) { Alert.alert('Select a card', 'Choose which card was used.'); return; }
 
-    const txDate = new Date(date + 'T12:00:00');
-    addTransaction(cardId, resolvedAmount, merchant.trim(), note.trim() || null, txDate);
+    addTransaction(cardId, resolvedAmount, merchant.trim(), note.trim() || null, payableMonth);
     setLastCardId(cardId);
     router.back();
   }
@@ -78,11 +82,26 @@ export default function AddTransaction() {
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        {/* Amount — custom calculator, no system keyboard */}
-        <View style={styles.section}>
-          <Text style={styles.sectionLabel}>Amount (₹)</Text>
-          <CalcInput expr={expr} onChange={setExpr} />
-        </View>
+        {/* Amount — system keyboard, supports + - × ÷ ( ) with BODMAS */}
+        <Field label="Amount (₹)">
+          <TextInput
+            style={styles.input}
+            value={expr}
+            onChangeText={setExpr}
+            placeholder="e.g. 1200 or (500+250)*2"
+            placeholderTextColor={colors.textTer}
+            selectionColor={colors.primary}
+            keyboardType={Platform.OS === 'ios' ? 'numbers-and-punctuation' : 'default'}
+            autoFocus
+            returnKeyType="next"
+          />
+          {isExpression && resolvedAmount !== null && (
+            <Text style={styles.calcResult}>= ₹{formatAmount(resolvedAmount)}</Text>
+          )}
+          {expr.trim().length > 0 && resolvedAmount === null && (
+            <Text style={styles.calcError}>Invalid expression</Text>
+          )}
+        </Field>
 
         {/* Merchant — text keyboard */}
         <Field label="Merchant / paid to">
@@ -119,17 +138,13 @@ export default function AddTransaction() {
           </ScrollView>
         </Field>
 
-        {/* Date — numeric keyboard */}
-        <Field label="Date">
-          <TextInput
-            style={styles.input}
-            value={date}
-            onChangeText={setDate}
-            placeholder="YYYY-MM-DD"
-            placeholderTextColor={colors.textTer}
-            selectionColor={colors.primary}
-            keyboardType="numbers-and-punctuation"
-          />
+        {/* Payable month */}
+        <Field label="Payable month">
+          <TouchableOpacity style={styles.monthSelect} onPress={() => setShowPicker(true)}>
+            <Text style={styles.monthSelectText}>{monthKeyLabel(payableMonth)}</Text>
+            <Ionicons name="chevron-down" size={18} color={colors.textSec} />
+          </TouchableOpacity>
+          <Text style={styles.dateFmt}>Which month's salary this spend comes out of</Text>
         </Field>
 
         {/* Note — text keyboard */}
@@ -145,8 +160,19 @@ export default function AddTransaction() {
           />
         </Field>
       </ScrollView>
+
+      <MonthPickerModal
+        visible={showPicker}
+        value={payableMonth}
+        onSelect={(m) => { setPayableMonth(m); setShowPicker(false); }}
+        onClose={() => setShowPicker(false)}
+      />
     </KeyboardAvoidingView>
   );
+}
+
+function formatAmount(n: number): string {
+  return n % 1 === 0 ? String(n) : n.toFixed(2).replace(/\.?0+$/, '');
 }
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
@@ -173,8 +199,6 @@ const styles = StyleSheet.create({
   saveBtnDis: { opacity: 0.35 },
   saveBtnText: { color: colors.text, fontWeight: '700', fontSize: 14 },
   body: { padding: sp.lg, gap: sp.lg, paddingBottom: 60 },
-  section: { gap: sp.sm },
-  sectionLabel: { fontSize: 13, fontWeight: '500', color: colors.textSec },
   field: { gap: sp.sm },
   fieldLabel: { fontSize: 13, fontWeight: '500', color: colors.textSec },
   input: {
@@ -182,6 +206,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: sp.md, fontSize: 16, color: colors.text,
     borderWidth: 1, borderColor: colors.border,
   },
+  calcResult: { fontSize: 14, color: colors.primary, fontWeight: '600', paddingHorizontal: sp.xs },
+  calcError: { fontSize: 13, color: colors.textTer, paddingHorizontal: sp.xs },
   cardScroll: { marginHorizontal: -sp.xs },
   cardChip: {
     flexDirection: 'row', alignItems: 'center', gap: 6,
@@ -192,6 +218,13 @@ const styles = StyleSheet.create({
   chipDot: { width: 8, height: 8, borderRadius: r.full },
   chipText: { fontSize: 14, color: colors.textSec, fontWeight: '500' },
   chipTextOn: { color: colors.text, fontWeight: '700' },
+  dateFmt: { fontSize: 11, color: colors.textTer },
+  monthSelect: {
+    height: 48, backgroundColor: colors.surface, borderRadius: r.md,
+    paddingHorizontal: sp.md, borderWidth: 1, borderColor: colors.border,
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+  },
+  monthSelectText: { fontSize: 16, color: colors.text, fontWeight: '500' },
   noCards: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: sp.xl },
   noCardsText: { fontSize: 15, color: colors.textSec, textAlign: 'center', lineHeight: 22 },
 });
