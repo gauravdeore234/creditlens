@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { View, Text, Modal, TouchableOpacity, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { colors, sp, r } from '../theme';
+import { colors, sp, r, font } from '../theme';
 import { getMonthName, monthKey } from '../utils/cycle';
 
 const MONTH_ABBR = Array.from({ length: 12 }, (_, i) => getMonthName(i + 1).slice(0, 3));
@@ -60,10 +60,10 @@ const styles = StyleSheet.create({
   sheet: { backgroundColor: colors.surface, borderTopLeftRadius: r.xl, borderTopRightRadius: r.xl, padding: sp.lg, paddingBottom: 40, gap: sp.lg },
   yearRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   yearBtn: { width: 44, height: 44, borderRadius: r.full, backgroundColor: colors.surfaceHigh, alignItems: 'center', justifyContent: 'center' },
-  yearText: { fontSize: 20, fontWeight: '800', color: colors.text },
+  yearText: { fontSize: 20, fontFamily: font.bold, color: colors.text },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: sp.sm },
   cell: { width: '22%', flexGrow: 1, height: 48, borderRadius: r.md, backgroundColor: colors.surfaceHigh, alignItems: 'center', justifyContent: 'center' },
   cellOn: { backgroundColor: colors.primary },
-  cellText: { fontSize: 14, color: colors.textSec, fontWeight: '600' },
-  cellTextOn: { color: colors.text, fontWeight: '800' },
+  cellText: { fontSize: 14, fontFamily: font.medium, color: colors.textSec },
+  cellTextOn: { color: colors.onPrimary, fontFamily: font.bold },
 });

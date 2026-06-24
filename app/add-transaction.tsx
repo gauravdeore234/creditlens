@@ -9,7 +9,7 @@ import { useStore } from '../src/store';
 import { getCalcResult } from '../src/components/CalcInput';
 import { MonthPickerModal } from '../src/components/MonthPickerModal';
 import { monthKeyLabel, currentMonthKey } from '../src/utils/cycle';
-import { colors, sp, r } from '../src/theme';
+import { colors, sp, r, font } from '../src/theme';
 
 export default function AddTransaction() {
   const { cards, addTransaction, lastCardId, setLastCardId, selectedMonth } = useStore();
@@ -53,13 +53,7 @@ export default function AddTransaction() {
   if (cards.length === 0) {
     return (
       <View style={styles.root}>
-        <View style={styles.topBar}>
-          <TouchableOpacity onPress={() => router.back()} style={styles.closeBtn}>
-            <Ionicons name="close" size={24} color={colors.text} />
-          </TouchableOpacity>
-          <Text style={styles.title}>Add transaction</Text>
-          <View style={{ width: 40 }} />
-        </View>
+        <TopBar onClose={() => router.back()} canSave={false} onSave={handleSave} />
         <View style={styles.noCards}>
           <Text style={styles.noCardsText}>Add a card in Settings first.</Text>
         </View>
@@ -72,59 +66,49 @@ export default function AddTransaction() {
       style={styles.root}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
-      {/* Top bar */}
-      <View style={styles.topBar}>
-        <TouchableOpacity onPress={() => router.back()} style={styles.closeBtn}>
-          <Ionicons name="close" size={24} color={colors.text} />
-        </TouchableOpacity>
-        <Text style={styles.title}>Add transaction</Text>
-        <TouchableOpacity
-          onPress={handleSave}
-          disabled={!canSave}
-          style={[styles.saveBtn, !canSave && styles.saveBtnDis]}
-        >
-          <Text style={styles.saveBtnText}>Save</Text>
-        </TouchableOpacity>
-      </View>
+      <TopBar onClose={() => router.back()} canSave={canSave} onSave={handleSave} />
 
       <ScrollView
         contentContainerStyle={styles.body}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        {/* Amount — system keyboard, supports + - × ÷ ( ) with BODMAS */}
-        <Field label="Amount (₹)">
+        {/* Amount — big mono display, system keyboard, BODMAS expressions */}
+        <Text style={styles.label}>Amount</Text>
+        <View style={styles.amountCard}>
+          <Text style={styles.amountRupee}>₹</Text>
           <TextInput
-            style={styles.input}
+            style={styles.amountInput}
             value={expr}
             onChangeText={(t) => setExpr(sanitizeExpr(t))}
             selection={sel}
             onSelectionChange={(e) => setSel(e.nativeEvent.selection)}
-            placeholder="e.g. 1200 or (500+250)*2"
+            placeholder="0"
             placeholderTextColor={colors.textTer}
             selectionColor={colors.primary}
             keyboardType={Platform.OS === 'ios' ? 'numbers-and-punctuation' : 'numeric'}
             autoFocus
             returnKeyType="next"
           />
-          {/* Operator bar — numeric keyboard has no + × ÷ ( ) keys */}
-          <View style={styles.opBar}>
-            {['+', '-', '*', '/', '(', ')'].map((op) => (
-              <TouchableOpacity key={op} style={styles.opKey} onPress={() => insertOp(op)} activeOpacity={0.6}>
-                <Text style={styles.opKeyText}>{op === '*' ? '×' : op === '/' ? '÷' : op === '-' ? '−' : op}</Text>
-              </TouchableOpacity>
-            ))}
-          </View>
-          {isExpression && resolvedAmount !== null && (
-            <Text style={styles.calcResult}>= ₹{formatAmount(resolvedAmount)}</Text>
-          )}
-          {expr.trim().length > 0 && resolvedAmount === null && (
-            <Text style={styles.calcError}>Invalid expression</Text>
-          )}
-        </Field>
+        </View>
 
-        {/* Merchant — text keyboard */}
-        <Field label="Merchant / paid to">
+        {/* Operator bar — numeric keyboard has no + × ÷ ( ) keys */}
+        <View style={styles.opBar}>
+          {['+', '-', '*', '/', '(', ')'].map((op) => (
+            <TouchableOpacity key={op} style={styles.opKey} onPress={() => insertOp(op)} activeOpacity={0.6}>
+              <Text style={styles.opKeyText}>{op === '*' ? '×' : op === '/' ? '÷' : op === '-' ? '−' : op}</Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+        {isExpression && resolvedAmount !== null && (
+          <Text style={styles.calcResult}>= ₹{formatAmount(resolvedAmount)}</Text>
+        )}
+        {expr.trim().length > 0 && resolvedAmount === null && (
+          <Text style={styles.calcError}>Invalid expression</Text>
+        )}
+
+        {/* Merchant */}
+        <Field label="Merchant">
           <TextInput
             style={styles.input}
             value={merchant}
@@ -139,35 +123,34 @@ export default function AddTransaction() {
 
         {/* Card selector */}
         <Field label="Card used">
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.cardScroll}>
-            {cards.map((c) => (
-              <TouchableOpacity
-                key={c.id}
-                style={[
-                  styles.cardChip,
-                  c.id === cardId && { borderColor: c.color, borderWidth: 1.5 },
-                ]}
-                onPress={() => setCardId(c.id)}
-              >
-                <View style={[styles.chipDot, { backgroundColor: c.color }]} />
-                <Text style={[styles.chipText, c.id === cardId && styles.chipTextOn]}>
-                  {c.name}
-                </Text>
-              </TouchableOpacity>
-            ))}
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.cardScroll} keyboardShouldPersistTaps="handled">
+            {cards.map((c) => {
+              const on = c.id === cardId;
+              return (
+                <TouchableOpacity
+                  key={c.id}
+                  style={[styles.cardChip, on && { borderColor: c.color }]}
+                  onPress={() => setCardId(c.id)}
+                  activeOpacity={0.7}
+                >
+                  <View style={[styles.chipDot, { backgroundColor: c.color }]} />
+                  <Text style={[styles.chipText, on && styles.chipTextOn]}>{c.name}</Text>
+                </TouchableOpacity>
+              );
+            })}
           </ScrollView>
         </Field>
 
         {/* Payable month */}
         <Field label="Payable month">
-          <TouchableOpacity style={styles.monthSelect} onPress={() => setShowPicker(true)}>
+          <TouchableOpacity style={styles.monthSelect} onPress={() => setShowPicker(true)} activeOpacity={0.7}>
             <Text style={styles.monthSelectText}>{monthKeyLabel(payableMonth)}</Text>
             <Ionicons name="chevron-down" size={18} color={colors.textSec} />
           </TouchableOpacity>
           <Text style={styles.dateFmt}>Which month's salary this spend comes out of</Text>
         </Field>
 
-        {/* Note — text keyboard */}
+        {/* Note */}
         <Field label="Note (optional)">
           <TextInput
             style={styles.input}
@@ -191,9 +174,22 @@ export default function AddTransaction() {
   );
 }
 
+function TopBar({ onClose, canSave, onSave }: { onClose: () => void; canSave: boolean; onSave: () => void }) {
+  return (
+    <View style={styles.topBar}>
+      <TouchableOpacity onPress={onClose} style={styles.closeBtn} activeOpacity={0.7}>
+        <Ionicons name="close" size={22} color={colors.text} />
+      </TouchableOpacity>
+      <Text style={styles.title}>Add transaction</Text>
+      <TouchableOpacity onPress={onSave} disabled={!canSave} style={[styles.saveBtn, !canSave && styles.saveBtnDis]} activeOpacity={0.85}>
+        <Text style={styles.saveBtnText}>Save</Text>
+      </TouchableOpacity>
+    </View>
+  );
+}
+
 // Allow only digits, decimal point, operators and brackets — strip everything
-// else (letters, etc.) so the field can never hold non-numeric text. Normalize
-// the common typed variants to the operators the evaluator understands.
+// else (letters, etc.) so the field can never hold non-numeric text.
 function sanitizeExpr(input: string): string {
   return input
     .replace(/x/gi, '*')
@@ -210,7 +206,7 @@ function formatAmount(n: number): string {
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <View style={styles.field}>
-      <Text style={styles.fieldLabel}>{label}</Text>
+      <Text style={styles.label}>{label}</Text>
       {children}
     </View>
   );
@@ -222,48 +218,42 @@ const styles = StyleSheet.create({
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
     paddingHorizontal: sp.lg, paddingTop: 56, paddingBottom: sp.md,
   },
-  closeBtn: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
-  title: { fontSize: 17, fontWeight: '700', color: colors.text },
-  saveBtn: {
-    backgroundColor: colors.primary, paddingHorizontal: sp.md,
-    height: 36, borderRadius: r.full, alignItems: 'center', justifyContent: 'center',
-  },
+  closeBtn: { width: 40, height: 40, borderRadius: r.full, backgroundColor: colors.surfaceHigh, alignItems: 'center', justifyContent: 'center' },
+  title: { fontSize: 17, fontFamily: font.semibold, color: colors.text },
+  saveBtn: { backgroundColor: colors.primary, paddingHorizontal: sp.md, height: 38, borderRadius: r.full, alignItems: 'center', justifyContent: 'center' },
   saveBtnDis: { opacity: 0.35 },
-  saveBtnText: { color: colors.text, fontWeight: '700', fontSize: 14 },
-  body: { padding: sp.lg, gap: sp.lg, paddingBottom: 60 },
-  field: { gap: sp.sm },
-  fieldLabel: { fontSize: 13, fontWeight: '500', color: colors.textSec },
+  saveBtnText: { color: colors.onPrimary, fontFamily: font.semibold, fontSize: 14 },
+  body: { padding: sp.lg, paddingBottom: 60 },
+  field: { marginTop: sp.lg },
+  label: { fontSize: 12, fontFamily: font.medium, color: colors.textSec, marginBottom: sp.sm, letterSpacing: 0.5 },
+  amountCard: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.surface, borderRadius: r.lg, paddingHorizontal: sp.lg, height: 84, gap: sp.sm },
+  amountRupee: { fontSize: 30, fontFamily: font.mono, color: colors.textSec },
+  amountInput: { flex: 1, fontSize: 38, fontFamily: font.monoBold, color: colors.text, height: '100%' },
+  opBar: { flexDirection: 'row', gap: 6, marginTop: sp.sm },
+  opKey: { flex: 1, height: 46, borderRadius: r.md, backgroundColor: colors.surfaceHigh, alignItems: 'center', justifyContent: 'center' },
+  opKeyText: { fontSize: 20, fontFamily: font.mono, color: colors.primary },
+  calcResult: { fontSize: 14, fontFamily: font.mono, color: colors.primary, marginTop: sp.sm },
+  calcError: { fontSize: 13, fontFamily: font.regular, color: colors.textTer, marginTop: sp.sm },
   input: {
-    height: 48, backgroundColor: colors.surface, borderRadius: r.md,
-    paddingHorizontal: sp.md, fontSize: 16, color: colors.text,
-    borderWidth: 1, borderColor: colors.border,
+    height: 52, backgroundColor: colors.surface, borderRadius: r.md,
+    paddingHorizontal: sp.md, fontSize: 16, fontFamily: font.regular, color: colors.text,
   },
-  opBar: { flexDirection: 'row', gap: 6, marginTop: 2 },
-  opKey: {
-    flex: 1, height: 44, borderRadius: r.md,
-    backgroundColor: colors.primary + '22',
-    alignItems: 'center', justifyContent: 'center',
-  },
-  opKeyText: { fontSize: 20, fontWeight: '700', color: colors.primary },
-  calcResult: { fontSize: 14, color: colors.primary, fontWeight: '600', paddingHorizontal: sp.xs },
-  calcError: { fontSize: 13, color: colors.textTer, paddingHorizontal: sp.xs },
   cardScroll: { marginHorizontal: -sp.xs },
   cardChip: {
-    flexDirection: 'row', alignItems: 'center', gap: 6,
-    paddingHorizontal: sp.md, height: 40, borderRadius: r.full,
+    flexDirection: 'row', alignItems: 'center', gap: 7,
+    paddingHorizontal: sp.md, height: 42, borderRadius: r.full,
     backgroundColor: colors.surface, marginRight: sp.sm,
     borderWidth: 1.5, borderColor: 'transparent',
   },
   chipDot: { width: 8, height: 8, borderRadius: r.full },
-  chipText: { fontSize: 14, color: colors.textSec, fontWeight: '500' },
-  chipTextOn: { color: colors.text, fontWeight: '700' },
-  dateFmt: { fontSize: 11, color: colors.textTer },
+  chipText: { fontSize: 14, fontFamily: font.medium, color: colors.textSec },
+  chipTextOn: { color: colors.text, fontFamily: font.semibold },
+  dateFmt: { fontSize: 11, fontFamily: font.regular, color: colors.textTer, marginTop: 6 },
   monthSelect: {
-    height: 48, backgroundColor: colors.surface, borderRadius: r.md,
-    paddingHorizontal: sp.md, borderWidth: 1, borderColor: colors.border,
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+    height: 52, backgroundColor: colors.surface, borderRadius: r.md,
+    paddingHorizontal: sp.md, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
   },
-  monthSelectText: { fontSize: 16, color: colors.text, fontWeight: '500' },
+  monthSelectText: { fontSize: 16, fontFamily: font.medium, color: colors.text },
   noCards: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: sp.xl },
-  noCardsText: { fontSize: 15, color: colors.textSec, textAlign: 'center', lineHeight: 22 },
+  noCardsText: { fontSize: 15, fontFamily: font.regular, color: colors.textSec, textAlign: 'center', lineHeight: 22 },
 });

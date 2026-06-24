@@ -4,7 +4,7 @@ import {
   StyleSheet, KeyboardAvoidingView, Platform, ActivityIndicator, Alert,
 } from 'react-native';
 import auth, { FirebaseAuthTypes } from '@react-native-firebase/auth';
-import { colors, sp, r } from '../src/theme';
+import { colors, sp, r, font } from '../src/theme';
 
 export default function Login() {
   const [phone, setPhone] = useState('+91');
@@ -117,24 +117,23 @@ export default function Login() {
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
   inner: { flex: 1, justifyContent: 'center', paddingHorizontal: sp.lg },
-  appName: { fontSize: 32, fontWeight: '800', color: colors.text, textAlign: 'center', marginBottom: 6 },
-  tagline: { fontSize: 14, color: colors.textSec, textAlign: 'center', marginBottom: sp.xl * 1.5 },
+  appName: { fontSize: 34, fontFamily: font.bold, color: colors.text, textAlign: 'center', marginBottom: 6 },
+  tagline: { fontSize: 14, fontFamily: font.regular, color: colors.textSec, textAlign: 'center', marginBottom: sp.xl * 1.5 },
   card: { backgroundColor: colors.surface, borderRadius: r.xl, padding: sp.lg, gap: sp.md },
-  label: { fontSize: 15, fontWeight: '600', color: colors.text },
-  sentTo: { fontSize: 13, color: colors.textSec, marginTop: -sp.sm },
+  label: { fontSize: 15, fontFamily: font.semibold, color: colors.text },
+  sentTo: { fontSize: 13, fontFamily: font.regular, color: colors.textSec, marginTop: -sp.sm },
   input: {
     height: 52, backgroundColor: colors.surfaceHigh, borderRadius: r.md,
-    paddingHorizontal: sp.md, fontSize: 17, color: colors.text,
-    borderWidth: 1, borderColor: colors.border,
+    paddingHorizontal: sp.md, fontSize: 17, fontFamily: font.regular, color: colors.text,
   },
-  otpInput: { fontSize: 24, letterSpacing: 8, textAlign: 'center' },
-  hint: { fontSize: 12, color: colors.textTer, marginTop: -sp.xs },
+  otpInput: { fontSize: 24, fontFamily: font.mono, letterSpacing: 8, textAlign: 'center' },
+  hint: { fontSize: 12, fontFamily: font.regular, color: colors.textTer, marginTop: -sp.xs },
   btn: {
     height: 52, backgroundColor: colors.primary, borderRadius: r.md,
     alignItems: 'center', justifyContent: 'center', marginTop: sp.xs,
   },
   btnDis: { opacity: 0.4 },
-  btnText: { color: colors.text, fontWeight: '700', fontSize: 16 },
+  btnText: { color: colors.onPrimary, fontFamily: font.bold, fontSize: 16 },
   back: { alignItems: 'center', paddingVertical: sp.xs },
-  backText: { color: colors.textSec, fontSize: 14 },
+  backText: { color: colors.textSec, fontFamily: font.regular, fontSize: 14 },
 });

@@ -88,6 +88,15 @@ npx expo run:android
 - **Theme updates** → edit `src/theme.ts` (colors, spacing, radii)
 - **Firestore rules change** → test in Firebase Console emulator first
 
+## Design System ("obsidian & champagne")
+- CRED-premium dark theme. All tokens live in `src/theme.ts` (`colors`, `font`, `sp`, `r`, `CARD_COLORS`) — never hardcode hex or fontWeight in screens.
+- Palette: obsidian bg `#08080A`, surface `#141416`, raised `#1C1C1F`, champagne gold primary `#D4A857` (dark `onPrimary` text on gold), coral danger `#E5615A`.
+- Type: **Space Grotesk** (`font.regular/medium/semibold/bold`) for text, **JetBrains Mono** (`font.mono/monoBold`) for all numerals/amounts. Loaded via `@expo-google-fonts/*` + `useFonts` in `app/_layout.tsx`; splash is held until fonts resolve, so use `font.*` not `fontWeight`.
+
+## Performance (low-RAM Android)
+- Transaction list uses `SectionList` with a `React.memo`'d `Row`, tuned `windowSize`/`maxToRenderPerBatch`, and `removeClippedSubviews`.
+- Screens subscribe to Zustand via per-field selectors (`useStore((s) => s.x)`), not the whole store, to avoid broad re-renders. `SpendRing`/`CardBar` are memoized. Keep styles in static `StyleSheet.create` and avoid expensive `shadow*`/blur (use flat surfaces).
+
 ## Notes
 - Native Firebase modules prevent Expo Go; always use `eas build` or `npx expo run:android`
 - Phone auth on free Firebase tier requires test phone numbers (no real SMS)

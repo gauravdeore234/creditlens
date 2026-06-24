@@ -6,7 +6,7 @@ import {
 import { useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useStore } from '../../src/store';
-import { colors, sp, r, CARD_COLORS } from '../../src/theme';
+import { colors, sp, r, font, CARD_COLORS } from '../../src/theme';
 
 export default function Settings() {
   const { budgetAmount, cards, saveSettings, addCard, editCard, removeCard, signOut } = useStore();
@@ -68,58 +68,60 @@ export default function Settings() {
   }
 
   return (
-    <ScrollView style={styles.root} contentContainerStyle={styles.content}>
+    <ScrollView style={styles.root} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
       <Text style={styles.heading}>Settings</Text>
 
-      {/* Budget */}
-      <Block title="Budget">
-        <Field label="Monthly budget (₹)">
-          <TextInput
-            style={styles.input}
-            value={budget}
-            onChangeText={setBudget}
-            keyboardType="numeric"
-            placeholder="50000"
-            placeholderTextColor={colors.textTer}
-            selectionColor={colors.primary}
-          />
-        </Field>
-
-        <Text style={styles.budgetHint}>
-          This monthly budget applies to each payable month. Choose a transaction's payable
-          month when you add it, and switch months from the dashboard.
-        </Text>
-
-        <TouchableOpacity style={styles.saveBtn} onPress={handleSave}>
-          <Text style={styles.saveBtnText}>Save changes</Text>
-        </TouchableOpacity>
-      </Block>
+      {/* Monthly budget */}
+      <Text style={styles.sectionLabel}>MONTHLY BUDGET</Text>
+      <View style={styles.budgetCard}>
+        <Text style={styles.rupee}>₹</Text>
+        <TextInput
+          style={styles.budgetInput}
+          value={budget}
+          onChangeText={setBudget}
+          keyboardType="numeric"
+          placeholder="80,000"
+          placeholderTextColor={colors.textTer}
+          selectionColor={colors.primary}
+        />
+      </View>
+      <Text style={styles.budgetHint}>
+        Applies to each payable month. Pick a transaction's payable month when you add it.
+      </Text>
+      <TouchableOpacity style={styles.saveBtn} onPress={handleSave} activeOpacity={0.85}>
+        <Text style={styles.saveBtnText}>Save changes</Text>
+      </TouchableOpacity>
 
       {/* Cards */}
-      <Block title="Cards">
-        {cards.length === 0 && (
-          <Text style={styles.noCards}>No cards yet. Add one below.</Text>
-        )}
-        {cards.map((card) => (
-          <View key={card.id} style={styles.cardRow}>
+      <Text style={[styles.sectionLabel, { marginTop: sp.xl }]}>CARDS</Text>
+      <View style={styles.cardsCard}>
+        {cards.length === 0 && <Text style={styles.noCards}>No cards yet. Add one below.</Text>}
+        {cards.map((card, i) => (
+          <TouchableOpacity
+            key={card.id}
+            style={[styles.cardRow, i > 0 && styles.cardRowBorder]}
+            activeOpacity={0.7}
+            onPress={() => openEdit(card)}
+            onLongPress={() => confirmRemove(card.id, card.name)}
+          >
             <View style={[styles.colorDot, { backgroundColor: card.color }]} />
             <Text style={styles.cardName}>{card.name}</Text>
-            <TouchableOpacity onPress={() => openEdit(card)} style={styles.iconBtn}>
-              <Ionicons name="pencil-outline" size={16} color={colors.textSec} />
-            </TouchableOpacity>
-            <TouchableOpacity onPress={() => confirmRemove(card.id, card.name)} style={styles.iconBtn}>
-              <Ionicons name="trash-outline" size={16} color={colors.danger} />
-            </TouchableOpacity>
-          </View>
+            <Ionicons name="chevron-forward" size={16} color={colors.textTer} />
+          </TouchableOpacity>
         ))}
-        <TouchableOpacity style={styles.addCardBtn} onPress={() => setShowAdd(true)}>
-          <Ionicons name="add-circle-outline" size={18} color={colors.primary} />
+        <TouchableOpacity style={styles.addCardBtn} onPress={() => setShowAdd(true)} activeOpacity={0.7}>
+          <Ionicons name="add" size={18} color={colors.primary} />
           <Text style={styles.addCardText}>Add card</Text>
         </TouchableOpacity>
-      </Block>
+      </View>
+
+      {/* Sign out */}
+      <TouchableOpacity style={styles.signOutBtn} onPress={confirmSignOut} activeOpacity={0.7}>
+        <Text style={styles.signOutText}>Sign out</Text>
+      </TouchableOpacity>
 
       {/* Add card modal */}
-      <Modal visible={showAdd} transparent animationType="slide">
+      <Modal visible={showAdd} transparent animationType="slide" onRequestClose={() => setShowAdd(false)}>
         <View style={styles.overlay}>
           <View style={styles.sheet}>
             <Text style={styles.sheetTitle}>Add card</Text>
@@ -144,13 +146,8 @@ export default function Settings() {
         </View>
       </Modal>
 
-      {/* Sign out */}
-      <TouchableOpacity style={styles.signOutBtn} onPress={confirmSignOut}>
-        <Text style={styles.signOutText}>Sign out</Text>
-      </TouchableOpacity>
-
       {/* Edit card modal */}
-      <Modal visible={!!editId} transparent animationType="slide">
+      <Modal visible={!!editId} transparent animationType="slide" onRequestClose={() => setEditId(null)}>
         <View style={styles.overlay}>
           <View style={styles.sheet}>
             <Text style={styles.sheetTitle}>Edit card</Text>
@@ -187,68 +184,40 @@ export default function Settings() {
   );
 }
 
-function Block({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <View style={bs.wrap}>
-      <Text style={bs.title}>{title}</Text>
-      <View style={bs.body}>{children}</View>
-    </View>
-  );
-}
-
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <View style={bs.field}>
-      <Text style={bs.fieldLabel}>{label}</Text>
-      {children}
-    </View>
-  );
-}
-
-const bs = StyleSheet.create({
-  wrap: { marginBottom: sp.xl },
-  title: { fontSize: 11, fontWeight: '700', color: colors.textSec, letterSpacing: 1, textTransform: 'uppercase', marginBottom: sp.sm },
-  body: { backgroundColor: colors.surface, borderRadius: r.lg, padding: sp.md, gap: sp.md },
-  field: { gap: sp.sm },
-  fieldLabel: { fontSize: 13, color: colors.textSec, fontWeight: '500' },
-});
-
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
-  content: { padding: sp.lg, paddingTop: 56, paddingBottom: 40 },
-  heading: { fontSize: 24, fontWeight: '800', color: colors.text, marginBottom: sp.lg },
-  input: { height: 48, backgroundColor: colors.surfaceHigh, borderRadius: r.md, paddingHorizontal: sp.md, fontSize: 16, color: colors.text, borderWidth: 1, borderColor: colors.border },
-  monthScroll: { marginHorizontal: -sp.xs },
-  monthChip: { paddingHorizontal: sp.md, height: 38, borderRadius: r.full, backgroundColor: colors.surfaceHigh, alignItems: 'center', justifyContent: 'center', marginRight: 6 },
-  monthChipOn: { backgroundColor: colors.primary },
-  monthText: { fontSize: 13, color: colors.textSec, fontWeight: '500' },
-  monthTextOn: { color: colors.text, fontWeight: '700' },
-  monthHint: { fontSize: 11, color: colors.textTer, marginTop: 2 },
-  budgetHint: { fontSize: 12, color: colors.textTer, lineHeight: 18 },
-  saveBtn: { backgroundColor: colors.primary, height: 48, borderRadius: r.md, alignItems: 'center', justifyContent: 'center' },
-  saveBtnText: { color: colors.text, fontSize: 15, fontWeight: '600' },
-  noCards: { fontSize: 13, color: colors.textTer, textAlign: 'center', paddingVertical: sp.sm },
-  cardRow: { flexDirection: 'row', alignItems: 'center', gap: sp.sm },
-  colorDot: { width: 12, height: 12, borderRadius: r.full },
-  cardName: { flex: 1, fontSize: 15, fontWeight: '500', color: colors.text },
-  iconBtn: { padding: sp.xs },
-  addCardBtn: { flexDirection: 'row', alignItems: 'center', gap: sp.xs, paddingVertical: sp.xs },
-  addCardText: { fontSize: 14, color: colors.primary, fontWeight: '500' },
+  content: { padding: sp.lg, paddingTop: 64, paddingBottom: 40 },
+  heading: { fontSize: 28, fontFamily: font.bold, color: colors.text, marginBottom: sp.xl },
+  sectionLabel: { fontSize: 11, fontFamily: font.medium, color: colors.textSec, letterSpacing: 1.5, marginBottom: sp.sm },
+  budgetCard: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.surface, borderRadius: r.lg, paddingHorizontal: sp.lg, height: 72, gap: sp.sm },
+  rupee: { fontSize: 28, fontFamily: font.mono, color: colors.textSec },
+  budgetInput: { flex: 1, fontSize: 32, fontFamily: font.mono, color: colors.text, height: '100%' },
+  budgetHint: { fontSize: 12, fontFamily: font.regular, color: colors.textTer, lineHeight: 18, marginTop: sp.sm },
+  saveBtn: { backgroundColor: colors.primary, height: 52, borderRadius: r.md, alignItems: 'center', justifyContent: 'center', marginTop: sp.md },
+  saveBtnText: { color: colors.onPrimary, fontSize: 15, fontFamily: font.semibold },
+  cardsCard: { backgroundColor: colors.surface, borderRadius: r.lg, paddingHorizontal: sp.lg },
+  noCards: { fontSize: 13, fontFamily: font.regular, color: colors.textTer, textAlign: 'center', paddingVertical: sp.md },
+  cardRow: { flexDirection: 'row', alignItems: 'center', gap: sp.md, height: 56 },
+  cardRowBorder: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
+  colorDot: { width: 11, height: 11, borderRadius: r.full },
+  cardName: { flex: 1, fontSize: 15, fontFamily: font.medium, color: colors.text },
+  addCardBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 56, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
+  addCardText: { fontSize: 14, fontFamily: font.semibold, color: colors.primary },
+  signOutBtn: { height: 52, borderRadius: r.md, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.danger, marginTop: sp.xl },
+  signOutText: { color: colors.danger, fontFamily: font.semibold, fontSize: 15 },
   overlay: { flex: 1, backgroundColor: '#000000AA', justifyContent: 'flex-end' },
   sheet: { backgroundColor: colors.surface, borderTopLeftRadius: r.xl, borderTopRightRadius: r.xl, padding: sp.lg, paddingBottom: 40, gap: sp.md },
-  sheetTitle: { fontSize: 18, fontWeight: '700', color: colors.text },
-  sheetInput: { height: 48, backgroundColor: colors.surfaceHigh, borderRadius: r.md, paddingHorizontal: sp.md, fontSize: 16, color: colors.text },
+  sheetTitle: { fontSize: 18, fontFamily: font.bold, color: colors.text },
+  sheetInput: { height: 52, backgroundColor: colors.surfaceHigh, borderRadius: r.md, paddingHorizontal: sp.md, fontSize: 16, fontFamily: font.regular, color: colors.text },
   sheetRow: { flexDirection: 'row', gap: sp.sm },
-  sheetBtn: { flex: 1, height: 48, borderRadius: r.md, alignItems: 'center', justifyContent: 'center' },
+  sheetBtn: { flex: 1, height: 52, borderRadius: r.md, alignItems: 'center', justifyContent: 'center' },
   sheetCancel: { backgroundColor: colors.surfaceHigh },
   sheetConfirm: { backgroundColor: colors.primary },
   sheetBtnDis: { opacity: 0.4 },
-  sheetCancelText: { color: colors.text, fontWeight: '600' },
-  sheetConfirmText: { color: colors.text, fontWeight: '600' },
-  colorLabel: { fontSize: 13, color: colors.textSec, fontWeight: '500' },
+  sheetCancelText: { color: colors.text, fontFamily: font.semibold },
+  sheetConfirmText: { color: colors.onPrimary, fontFamily: font.semibold },
+  colorLabel: { fontSize: 13, fontFamily: font.medium, color: colors.textSec },
   colorRow: { flexDirection: 'row', flexWrap: 'wrap', gap: sp.sm },
-  colorChip: { width: 32, height: 32, borderRadius: r.full },
+  colorChip: { width: 34, height: 34, borderRadius: r.full },
   colorChipOn: { borderWidth: 3, borderColor: colors.text },
-  signOutBtn: { height: 48, borderRadius: r.md, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.danger, marginTop: sp.xs },
-  signOutText: { color: colors.danger, fontWeight: '600', fontSize: 15 },
 });

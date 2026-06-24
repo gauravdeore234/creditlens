@@ -1,18 +1,20 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
-import { colors, sp } from '../theme';
+import { colors, font } from '../theme';
 import { fmtMoney } from '../utils/cycle';
 
-const SIZE = 196;
-const STROKE = 18;
+const SIZE = 230;
+const STROKE = 14;
 const R = (SIZE - STROKE) / 2;
 const CIRC = 2 * Math.PI * R;
 
-export function SpendRing({ percent, spent, budget }: { percent: number; spent: number; budget: number }) {
-  const pct = Math.min(percent, 100);
+// Gold spend gauge. Shows what's LEFT TO SPEND as the hero number.
+function SpendRingBase({ percent, remaining, budget }: { percent: number; remaining: number; budget: number }) {
+  const pct = Math.max(0, Math.min(percent, 100));
   const offset = CIRC - (pct / 100) * CIRC;
-  const ringColor = percent >= 100 ? colors.danger : percent >= 80 ? colors.warning : colors.primary;
+  const ringColor = percent >= 100 ? colors.danger : percent >= 85 ? colors.amber : colors.primary;
+  const over = remaining < 0;
 
   return (
     <View style={styles.wrap}>
@@ -26,18 +28,20 @@ export function SpendRing({ percent, spent, budget }: { percent: number; spent: 
         />
       </Svg>
       <View style={styles.center}>
-        <Text style={styles.pct}>{pct}%</Text>
-        <Text style={styles.spent}>{fmtMoney(spent)}</Text>
-        <Text style={styles.of}>of {fmtMoney(budget)}</Text>
+        <Text style={styles.caption}>{over ? 'OVER BUDGET' : 'LEFT TO SPEND'}</Text>
+        <Text style={[styles.amount, over && { color: colors.danger }]}>{fmtMoney(Math.abs(remaining))}</Text>
+        <Text style={styles.sub}>{Math.round(percent)}% of {fmtMoney(budget)} used</Text>
       </View>
     </View>
   );
 }
 
+export const SpendRing = React.memo(SpendRingBase);
+
 const styles = StyleSheet.create({
   wrap: { alignItems: 'center', justifyContent: 'center' },
   center: { position: 'absolute', alignItems: 'center' },
-  pct: { fontSize: 38, fontWeight: '800', color: colors.text },
-  spent: { fontSize: 15, fontWeight: '600', color: colors.text, marginTop: 2 },
-  of: { fontSize: 12, color: colors.textSec, marginTop: 1 },
+  caption: { fontSize: 11, fontFamily: font.medium, color: colors.textSec, letterSpacing: 1.5 },
+  amount: { fontSize: 40, fontFamily: font.monoBold, color: colors.text, marginTop: 6, letterSpacing: -1 },
+  sub: { fontSize: 12, fontFamily: font.regular, color: colors.textSec, marginTop: 6 },
 });

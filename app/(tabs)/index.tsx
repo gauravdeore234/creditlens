@@ -6,11 +6,23 @@ import { useStore } from '../../src/store';
 import { SpendRing } from '../../src/components/SpendRing';
 import { CardBar } from '../../src/components/CardBar';
 import { MonthPickerModal } from '../../src/components/MonthPickerModal';
-import { colors, sp, r } from '../../src/theme';
+import { colors, sp, r, font } from '../../src/theme';
 import { fmtMoney, monthKeyLabel } from '../../src/utils/cycle';
 
+function greeting() {
+  const h = new Date().getHours();
+  if (h < 12) return 'GOOD MORNING';
+  if (h < 17) return 'GOOD AFTERNOON';
+  return 'GOOD EVENING';
+}
+
 export default function Dashboard() {
-  const { summary, loadTransactions, budgetAmount, selectedMonth, setSelectedMonth } = useStore();
+  const summary = useStore((s) => s.summary);
+  const loadTransactions = useStore((s) => s.loadTransactions);
+  const budgetAmount = useStore((s) => s.budgetAmount);
+  const selectedMonth = useStore((s) => s.selectedMonth);
+  const setSelectedMonth = useStore((s) => s.setSelectedMonth);
+  const cardCount = useStore((s) => s.cards.length);
   const router = useRouter();
   const [showPicker, setShowPicker] = useState(false);
 
@@ -18,28 +30,26 @@ export default function Dashboard() {
 
   const noBudget = budgetAmount === 0;
   const s = summary;
-
-  const remainColor = !s || s.remaining >= 0
-    ? (s?.percent ?? 0) >= 80 ? colors.warning : colors.success
-    : colors.danger;
+  const safePerDay = s && s.cycle.daysLeft > 0 ? s.remaining / s.cycle.daysLeft : 0;
 
   return (
     <ScrollView
       style={styles.root}
       contentContainerStyle={styles.content}
+      showsVerticalScrollIndicator={false}
       refreshControl={<RefreshControl refreshing={false} onRefresh={loadTransactions} tintColor={colors.primary} />}
     >
       {/* Header */}
       <View style={styles.header}>
-        <View>
-          <Text style={styles.heading}>Dashboard</Text>
-          <TouchableOpacity style={styles.monthDropdown} onPress={() => setShowPicker(true)}>
-            <Text style={styles.monthDropdownText}>Payable in {monthKeyLabel(selectedMonth)}</Text>
-            <Ionicons name="chevron-down" size={16} color={colors.primary} />
+        <View style={{ flex: 1 }}>
+          <Text style={styles.greeting}>{greeting()}</Text>
+          <TouchableOpacity style={styles.monthDropdown} onPress={() => setShowPicker(true)} activeOpacity={0.7}>
+            <Text style={styles.monthDropdownText}>{monthKeyLabel(selectedMonth)}</Text>
+            <Ionicons name="chevron-down" size={18} color={colors.primary} />
           </TouchableOpacity>
         </View>
-        <TouchableOpacity style={styles.addBtn} onPress={() => router.push('/add-transaction')}>
-          <Ionicons name="add" size={22} color={colors.text} />
+        <TouchableOpacity style={styles.avatar} onPress={() => router.push('/add-transaction')} activeOpacity={0.8}>
+          <Ionicons name="add" size={22} color={colors.onPrimary} />
         </TouchableOpacity>
       </View>
 
@@ -57,25 +67,20 @@ export default function Dashboard() {
       ) : (
         <>
           <View style={styles.ringWrap}>
-            <SpendRing percent={s?.percent ?? 0} spent={s?.spent ?? 0} budget={s?.budget ?? 0} />
+            <SpendRing percent={s?.percent ?? 0} remaining={s?.remaining ?? budgetAmount} budget={s?.budget ?? budgetAmount} />
           </View>
 
           <View style={styles.statsCard}>
-            <StatCell label="Remaining" value={s ? fmtMoney(s.remaining) : '—'} sub={s && s.remaining < 0 ? 'over budget' : 'left'} color={remainColor} />
+            <StatCell value={s ? String(s.cycle.daysLeft) : '—'} label="DAYS LEFT" accent />
             <View style={styles.sep} />
-            <StatCell label="Days left" value={s ? String(s.cycle.daysLeft) : '—'} sub="until due" />
+            <StatCell value={fmtMoney(Math.max(0, safePerDay))} label="SAFE / DAY" />
             <View style={styles.sep} />
-            <StatCell
-              label="Per day"
-              value={s && s.cycle.daysLeft > 0 ? fmtMoney(s.remaining / s.cycle.daysLeft) : '—'}
-              sub="remaining"
-              color={s && s.remaining < 0 ? colors.danger : colors.text}
-            />
+            <StatCell value={String(cardCount)} label="CARDS" />
           </View>
 
           {s && s.byCard.length > 0 && (
             <View style={styles.section}>
-              <Text style={styles.sectionLabel}>By card</Text>
+              <Text style={styles.sectionLabel}>BY CARD</Text>
               {s.byCard.map((c) => (
                 <CardBar key={c.card_id} name={c.card_name} color={c.card_color} spent={c.spent} budget={s.budget} />
               ))}
@@ -91,12 +96,11 @@ export default function Dashboard() {
   );
 }
 
-function StatCell({ label, value, sub, color = colors.text }: { label: string; value: string; sub: string; color?: string }) {
+function StatCell({ value, label, accent }: { value: string; label: string; accent?: boolean }) {
   return (
     <View style={styles.statCell}>
+      <Text style={[styles.statValue, accent && { color: colors.primary }]}>{value}</Text>
       <Text style={styles.statLabel}>{label}</Text>
-      <Text style={[styles.statValue, { color }]}>{value}</Text>
-      <Text style={styles.statSub}>{sub}</Text>
     </View>
   );
 }
@@ -104,21 +108,20 @@ function StatCell({ label, value, sub, color = colors.text }: { label: string; v
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
   content: { paddingBottom: 40 },
-  header: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', paddingHorizontal: sp.lg, paddingTop: 56, paddingBottom: sp.md },
-  heading: { fontSize: 24, fontWeight: '800', color: colors.text },
-  monthDropdown: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 4 },
-  monthDropdownText: { fontSize: 13, color: colors.primary, fontWeight: '600' },
-  addBtn: { backgroundColor: colors.primary, width: 40, height: 40, borderRadius: r.full, alignItems: 'center', justifyContent: 'center', marginTop: 4 },
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: sp.lg, paddingTop: 64, paddingBottom: sp.md },
+  greeting: { fontSize: 11, fontFamily: font.medium, color: colors.textSec, letterSpacing: 1.5 },
+  monthDropdown: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 4 },
+  monthDropdownText: { fontSize: 24, fontFamily: font.bold, color: colors.text },
+  avatar: { backgroundColor: colors.primary, width: 44, height: 44, borderRadius: r.full, alignItems: 'center', justifyContent: 'center' },
   nudge: { margin: sp.lg, backgroundColor: colors.surface, borderRadius: r.lg, padding: sp.lg },
-  nudgeText: { color: colors.textSec, fontSize: 14, lineHeight: 21, textAlign: 'center' },
+  nudgeText: { color: colors.textSec, fontFamily: font.regular, fontSize: 14, lineHeight: 21, textAlign: 'center' },
   ringWrap: { alignItems: 'center', paddingVertical: sp.xl },
-  statsCard: { flexDirection: 'row', marginHorizontal: sp.lg, backgroundColor: colors.surface, borderRadius: r.lg, paddingVertical: sp.md + 4 },
-  statCell: { flex: 1, alignItems: 'center', gap: 2 },
-  statLabel: { fontSize: 10, color: colors.textSec, fontWeight: '600', letterSpacing: 0.5, textTransform: 'uppercase' },
-  statValue: { fontSize: 19, fontWeight: '800' },
-  statSub: { fontSize: 10, color: colors.textTer },
+  statsCard: { flexDirection: 'row', marginHorizontal: sp.lg, backgroundColor: colors.surface, borderRadius: r.lg, paddingVertical: sp.lg },
+  statCell: { flex: 1, alignItems: 'center', gap: 4 },
+  statValue: { fontSize: 20, fontFamily: font.mono, color: colors.text },
+  statLabel: { fontSize: 10, fontFamily: font.medium, color: colors.textSec, letterSpacing: 1 },
   sep: { width: 1, backgroundColor: colors.border },
-  section: { margin: sp.lg, backgroundColor: colors.surface, borderRadius: r.lg, padding: sp.md },
-  sectionLabel: { fontSize: 11, fontWeight: '700', color: colors.textSec, letterSpacing: 0.5, textTransform: 'uppercase', marginBottom: sp.md },
-  hint: { textAlign: 'center', color: colors.textTer, fontSize: 13, marginTop: sp.xl },
+  section: { margin: sp.lg, backgroundColor: colors.surface, borderRadius: r.lg, padding: sp.lg, paddingBottom: sp.md },
+  sectionLabel: { fontSize: 11, fontFamily: font.medium, color: colors.textSec, letterSpacing: 1.5, marginBottom: sp.md },
+  hint: { textAlign: 'center', color: colors.textTer, fontFamily: font.regular, fontSize: 13, marginTop: sp.xl },
 });

@@ -1,6 +1,6 @@
 import { Tabs } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { colors } from '../../src/theme';
+import { colors, font } from '../../src/theme';
 
 type IoniconsName = React.ComponentProps<typeof Ionicons>['name'];
 
@@ -23,16 +23,16 @@ export default function TabsLayout() {
         },
         tabBarActiveTintColor: colors.primary,
         tabBarInactiveTintColor: colors.textTer,
-        tabBarLabelStyle: { fontSize: 11, fontWeight: '600', marginTop: 2 },
+        tabBarLabelStyle: { fontSize: 11, fontFamily: font.medium, marginTop: 2 },
       }}
     >
       <Tabs.Screen
         name="index"
-        options={{ title: 'Dashboard', tabBarIcon: ({ focused }) => icon('pie-chart', focused) }}
+        options={{ title: 'Home', tabBarIcon: ({ focused }) => icon('home', focused) }}
       />
       <Tabs.Screen
         name="transactions"
-        options={{ title: 'Transactions', tabBarIcon: ({ focused }) => icon('list', focused) }}
+        options={{ title: 'Spends', tabBarIcon: ({ focused }) => icon('albums', focused) }}
       />
       <Tabs.Screen
         name="settings"
