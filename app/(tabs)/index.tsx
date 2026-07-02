@@ -5,6 +5,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useStore } from '../../src/store';
 import { SpendRing } from '../../src/components/SpendRing';
 import { CardBar } from '../../src/components/CardBar';
+import { BucketBar } from '../../src/components/BucketBar';
 import { MonthPickerModal } from '../../src/components/MonthPickerModal';
 import { colors, sp, r, font } from '../../src/theme';
 import { fmtMoney, monthKeyLabel } from '../../src/utils/cycle';
@@ -77,6 +78,25 @@ export default function Dashboard() {
             <View style={styles.sep} />
             <StatCell value={String(cardCount)} label="CARDS" />
           </View>
+
+          {s && s.byBucket.length > 0 && (
+            <View style={styles.section}>
+              <Text style={styles.sectionLabel}>BY BUCKET</Text>
+              {s.byBucket.map((b) => (
+                <BucketBar
+                  key={b.bucket_id ?? 'unbucketed'}
+                  name={b.bucket_name}
+                  color={b.bucket_color}
+                  spent={b.spent}
+                  total={s.byBucket[0].spent}
+                  onPress={() => router.push({
+                    pathname: '/bucket/[id]',
+                    params: { id: b.bucket_id ?? 'unbucketed', name: b.bucket_name },
+                  })}
+                />
+              ))}
+            </View>
+          )}
 
           {s && s.byCard.length > 0 && (
             <View style={styles.section}>

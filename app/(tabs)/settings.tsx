@@ -9,7 +9,11 @@ import { useStore } from '../../src/store';
 import { colors, sp, r, font, CARD_COLORS } from '../../src/theme';
 
 export default function Settings() {
-  const { budgetAmount, cards, saveSettings, addCard, editCard, removeCard, signOut } = useStore();
+  const {
+    budgetAmount, cards, saveSettings, addCard, editCard, removeCard, signOut,
+    buckets, addBucket, editBucket, removeBucket,
+    expenseTypes, mapExpenseTypeToBucket, renameExpenseTypeAction, removeExpenseType,
+  } = useStore();
 
   const [budget, setBudget] = useState('');
 
@@ -19,6 +23,19 @@ export default function Settings() {
   const [editId, setEditId] = useState<string | null>(null);
   const [editName, setEditName] = useState('');
   const [editColor, setEditColor] = useState('');
+
+  // Buckets
+  const [showAddBucket, setShowAddBucket] = useState(false);
+  const [newBucketName, setNewBucketName] = useState('');
+  const [editBucketId, setEditBucketId] = useState<string | null>(null);
+  const [editBucketName, setEditBucketName] = useState('');
+  const [editBucketColor, setEditBucketColor] = useState('');
+
+  // Expense types
+  const [etId, setEtId] = useState<string | null>(null);
+  const [etName, setEtName] = useState('');
+  const [etOrigName, setEtOrigName] = useState('');
+  const [etBucketId, setEtBucketId] = useState<string | null>(null);
 
   useFocusEffect(useCallback(() => {
     setBudget(budgetAmount > 0 ? String(budgetAmount) : '');
@@ -67,6 +84,59 @@ export default function Settings() {
     ]);
   }
 
+  // ─── Buckets ───
+  function handleAddBucket() {
+    if (!newBucketName.trim()) return;
+    addBucket(newBucketName.trim());
+    setNewBucketName('');
+    setShowAddBucket(false);
+  }
+
+  function openEditBucket(b: { id: string; name: string; color: string }) {
+    setEditBucketId(b.id);
+    setEditBucketName(b.name);
+    setEditBucketColor(b.color);
+  }
+
+  function handleEditBucketSave() {
+    if (!editBucketId || !editBucketName.trim()) return;
+    editBucket(editBucketId, editBucketName.trim(), editBucketColor);
+    setEditBucketId(null);
+  }
+
+  function confirmRemoveBucket(id: string, name: string) {
+    Alert.alert('Remove bucket', `Remove "${name}"? Its expense types become Unbucketed.`, [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Remove', style: 'destructive', onPress: () => removeBucket(id) },
+    ]);
+  }
+
+  // ─── Expense types ───
+  function openEditType(e: { id: string; name: string; bucket_id: string | null }) {
+    setEtId(e.id);
+    setEtName(e.name);
+    setEtOrigName(e.name);
+    setEtBucketId(e.bucket_id);
+  }
+
+  async function handleEditTypeSave() {
+    if (!etId || !etName.trim()) return;
+    if (etName.trim() !== etOrigName) {
+      await renameExpenseTypeAction(etId, etOrigName, etName.trim());
+    }
+    await mapExpenseTypeToBucket(etId, etBucketId);
+    setEtId(null);
+  }
+
+  function confirmRemoveType(id: string, name: string) {
+    Alert.alert('Remove expense type', `Remove "${name}"? Existing spends keep their label but it leaves the list.`, [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Remove', style: 'destructive', onPress: () => removeExpenseType(id) },
+    ]);
+  }
+
+  const bucketName = (id: string | null) => (id ? buckets.find((b) => b.id === id)?.name ?? 'Unbucketed' : 'Unbucketed');
+
   return (
     <ScrollView style={styles.root} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
       <Text style={styles.heading}>Settings</Text>
@@ -113,6 +183,50 @@ export default function Settings() {
           <Ionicons name="add" size={18} color={colors.primary} />
           <Text style={styles.addCardText}>Add card</Text>
         </TouchableOpacity>
+      </View>
+
+      {/* Buckets */}
+      <Text style={[styles.sectionLabel, { marginTop: sp.xl }]}>BUCKETS</Text>
+      <Text style={styles.budgetHint}>Group substitutable expense types (e.g. groceries + food ordering) into one bucket.</Text>
+      <View style={[styles.cardsCard, { marginTop: sp.sm }]}>
+        {buckets.length === 0 && <Text style={styles.noCards}>No buckets yet. Add one below.</Text>}
+        {buckets.map((b, i) => (
+          <TouchableOpacity
+            key={b.id}
+            style={[styles.cardRow, i > 0 && styles.cardRowBorder]}
+            activeOpacity={0.7}
+            onPress={() => openEditBucket(b)}
+            onLongPress={() => confirmRemoveBucket(b.id, b.name)}
+          >
+            <View style={[styles.colorDot, { backgroundColor: b.color }]} />
+            <Text style={styles.cardName}>{b.name}</Text>
+            <Ionicons name="chevron-forward" size={16} color={colors.textTer} />
+          </TouchableOpacity>
+        ))}
+        <TouchableOpacity style={styles.addCardBtn} onPress={() => setShowAddBucket(true)} activeOpacity={0.7}>
+          <Ionicons name="add" size={18} color={colors.primary} />
+          <Text style={styles.addCardText}>Add bucket</Text>
+        </TouchableOpacity>
+      </View>
+
+      {/* Expense types */}
+      <Text style={[styles.sectionLabel, { marginTop: sp.xl }]}>EXPENSE TYPES</Text>
+      <Text style={styles.budgetHint}>Tap to assign a bucket or rename. Long-press to remove.</Text>
+      <View style={[styles.cardsCard, { marginTop: sp.sm }]}>
+        {expenseTypes.length === 0 && <Text style={styles.noCards}>No expense types yet. Add spends to create them.</Text>}
+        {expenseTypes.map((e, i) => (
+          <TouchableOpacity
+            key={e.id}
+            style={[styles.cardRow, i > 0 && styles.cardRowBorder]}
+            activeOpacity={0.7}
+            onPress={() => openEditType(e)}
+            onLongPress={() => confirmRemoveType(e.id, e.name)}
+          >
+            <Text style={styles.cardName}>{e.name}</Text>
+            <Text style={styles.etBucket}>{bucketName(e.bucket_id)}</Text>
+            <Ionicons name="chevron-forward" size={16} color={colors.textTer} />
+          </TouchableOpacity>
+        ))}
       </View>
 
       {/* Sign out */}
@@ -180,6 +294,113 @@ export default function Settings() {
           </View>
         </View>
       </Modal>
+
+      {/* Add bucket modal */}
+      <Modal visible={showAddBucket} transparent animationType="slide" onRequestClose={() => setShowAddBucket(false)}>
+        <View style={styles.overlay}>
+          <View style={styles.sheet}>
+            <Text style={styles.sheetTitle}>Add bucket</Text>
+            <TextInput
+              style={styles.sheetInput}
+              placeholder="Bucket name (e.g. Eating, Travel)"
+              placeholderTextColor={colors.textTer}
+              value={newBucketName}
+              onChangeText={setNewBucketName}
+              autoFocus
+              selectionColor={colors.primary}
+            />
+            <View style={styles.sheetRow}>
+              <TouchableOpacity style={[styles.sheetBtn, styles.sheetCancel]} onPress={() => { setShowAddBucket(false); setNewBucketName(''); }}>
+                <Text style={styles.sheetCancelText}>Cancel</Text>
+              </TouchableOpacity>
+              <TouchableOpacity style={[styles.sheetBtn, styles.sheetConfirm, !newBucketName.trim() && styles.sheetBtnDis]} onPress={handleAddBucket} disabled={!newBucketName.trim()}>
+                <Text style={styles.sheetConfirmText}>Add</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Edit bucket modal */}
+      <Modal visible={!!editBucketId} transparent animationType="slide" onRequestClose={() => setEditBucketId(null)}>
+        <View style={styles.overlay}>
+          <View style={styles.sheet}>
+            <Text style={styles.sheetTitle}>Edit bucket</Text>
+            <TextInput
+              style={styles.sheetInput}
+              value={editBucketName}
+              onChangeText={setEditBucketName}
+              autoFocus
+              selectionColor={colors.primary}
+              placeholderTextColor={colors.textTer}
+            />
+            <Text style={styles.colorLabel}>Color</Text>
+            <View style={styles.colorRow}>
+              {CARD_COLORS.map((c) => (
+                <TouchableOpacity
+                  key={c}
+                  style={[styles.colorChip, { backgroundColor: c }, c === editBucketColor && styles.colorChipOn]}
+                  onPress={() => setEditBucketColor(c)}
+                />
+              ))}
+            </View>
+            <View style={styles.sheetRow}>
+              <TouchableOpacity style={[styles.sheetBtn, styles.sheetCancel]} onPress={() => setEditBucketId(null)}>
+                <Text style={styles.sheetCancelText}>Cancel</Text>
+              </TouchableOpacity>
+              <TouchableOpacity style={[styles.sheetBtn, styles.sheetConfirm]} onPress={handleEditBucketSave}>
+                <Text style={styles.sheetConfirmText}>Save</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Edit expense type modal — rename + assign bucket */}
+      <Modal visible={!!etId} transparent animationType="slide" onRequestClose={() => setEtId(null)}>
+        <View style={styles.overlay}>
+          <View style={styles.sheet}>
+            <Text style={styles.sheetTitle}>Expense type</Text>
+            <TextInput
+              style={styles.sheetInput}
+              value={etName}
+              onChangeText={setEtName}
+              selectionColor={colors.primary}
+              placeholderTextColor={colors.textTer}
+            />
+            <Text style={styles.colorLabel}>Bucket</Text>
+            <View style={styles.colorRow}>
+              <TouchableOpacity
+                style={[styles.bucketChip, etBucketId === null && styles.bucketChipOn]}
+                onPress={() => setEtBucketId(null)}
+              >
+                <Text style={[styles.bucketChipText, etBucketId === null && styles.bucketChipTextOn]}>Unbucketed</Text>
+              </TouchableOpacity>
+              {buckets.map((b) => {
+                const on = b.id === etBucketId;
+                return (
+                  <TouchableOpacity
+                    key={b.id}
+                    style={[styles.bucketChip, on && styles.bucketChipOn]}
+                    onPress={() => setEtBucketId(b.id)}
+                  >
+                    <View style={[styles.colorDot, { backgroundColor: b.color }]} />
+                    <Text style={[styles.bucketChipText, on && styles.bucketChipTextOn]}>{b.name}</Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+            <View style={styles.sheetRow}>
+              <TouchableOpacity style={[styles.sheetBtn, styles.sheetCancel]} onPress={() => setEtId(null)}>
+                <Text style={styles.sheetCancelText}>Cancel</Text>
+              </TouchableOpacity>
+              <TouchableOpacity style={[styles.sheetBtn, styles.sheetConfirm, !etName.trim() && styles.sheetBtnDis]} onPress={handleEditTypeSave} disabled={!etName.trim()}>
+                <Text style={styles.sheetConfirmText}>Save</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </ScrollView>
   );
 }
@@ -220,4 +441,13 @@ const styles = StyleSheet.create({
   colorRow: { flexDirection: 'row', flexWrap: 'wrap', gap: sp.sm },
   colorChip: { width: 34, height: 34, borderRadius: r.full },
   colorChipOn: { borderWidth: 3, borderColor: colors.text },
+  etBucket: { fontSize: 13, fontFamily: font.regular, color: colors.textSec, marginRight: sp.sm },
+  bucketChip: {
+    flexDirection: 'row', alignItems: 'center', gap: 6,
+    paddingHorizontal: sp.md, height: 38, borderRadius: r.full,
+    backgroundColor: colors.surfaceHigh, borderWidth: 1.5, borderColor: 'transparent',
+  },
+  bucketChipOn: { borderColor: colors.primary },
+  bucketChipText: { fontSize: 13, fontFamily: font.medium, color: colors.textSec },
+  bucketChipTextOn: { color: colors.text, fontFamily: font.semibold },
 });

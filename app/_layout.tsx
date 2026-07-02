@@ -23,7 +23,7 @@ SplashScreen.preventAutoHideAsync();
 export default function RootLayout() {
   const [authReady, setAuthReady] = useState(false);
   const [authedUid, setAuthedUid] = useState<string | null>(null);
-  const { setUid, loadSettings, loadCards, loadTransactions } = useStore();
+  const { setUid, loadSettings, loadCards, loadTransactions, loadBuckets, loadExpenseTypes, seedExpenseTypes } = useStore();
   const router = useRouter();
   const segments = useSegments();
 
@@ -63,7 +63,10 @@ export default function RootLayout() {
     if (!authedUid) return;
     (async () => {
       await loadSettings();
-      await Promise.all([loadCards(), loadTransactions()]);
+      await Promise.all([loadCards(), loadBuckets(), loadExpenseTypes()]);
+      await loadTransactions();
+      // Backfill expense types from legacy merchant values (idempotent).
+      await seedExpenseTypes();
     })();
   }, [authedUid]);
 
@@ -81,6 +84,8 @@ export default function RootLayout() {
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="login" options={{ gestureEnabled: false }} />
         <Stack.Screen name="add-transaction" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="bucket/[id]" />
+        <Stack.Screen name="expense-type/[name]" />
       </Stack>
     </>
   );

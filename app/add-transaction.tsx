@@ -12,7 +12,7 @@ import { monthKeyLabel, currentMonthKey } from '../src/utils/cycle';
 import { colors, sp, r, font } from '../src/theme';
 
 export default function AddTransaction() {
-  const { cards, addTransaction, lastCardId, setLastCardId, selectedMonth } = useStore();
+  const { cards, expenseTypes, addExpenseType, addTransaction, lastCardId, setLastCardId, selectedMonth } = useStore();
   const router = useRouter();
 
   const defaultCard = lastCardId && cards.find((c) => c.id === lastCardId)
@@ -20,7 +20,9 @@ export default function AddTransaction() {
     : cards[0]?.id ?? '';
 
   const [expr, setExpr] = useState('');
-  const [merchant, setMerchant] = useState('');
+  const [expenseType, setExpenseType] = useState('');
+  const [addingType, setAddingType] = useState(false);
+  const [newType, setNewType] = useState('');
   const [note, setNote] = useState('');
   const [cardId, setCardId] = useState(defaultCard);
   // Default the payable month to whatever month the dashboard is currently viewing.
@@ -39,13 +41,23 @@ export default function AddTransaction() {
 
   const resolvedAmount = getCalcResult(expr);
   const isExpression = /[+\-*/×÷()]/.test(expr.trim().slice(1)); // operator after first char
-  const canSave = resolvedAmount !== null && resolvedAmount > 0 && merchant.trim().length > 0 && !!cardId;
+  const canSave = resolvedAmount !== null && resolvedAmount > 0 && expenseType.trim().length > 0 && !!cardId;
+
+  async function handleAddType() {
+    const name = newType.trim();
+    if (!name) return;
+    const created = await addExpenseType(name);
+    setExpenseType(created?.name ?? name);
+    setNewType('');
+    setAddingType(false);
+  }
 
   function handleSave() {
     if (!resolvedAmount || resolvedAmount <= 0) { Alert.alert('Invalid amount', 'Enter a valid amount.'); return; }
+    if (!expenseType.trim()) { Alert.alert('Select an expense type', 'Pick or add an expense type.'); return; }
     if (!cardId) { Alert.alert('Select a card', 'Choose which card was used.'); return; }
 
-    addTransaction(cardId, resolvedAmount, merchant.trim(), note.trim() || null, payableMonth);
+    addTransaction(cardId, resolvedAmount, expenseType.trim(), note.trim() || null, payableMonth);
     setLastCardId(cardId);
     router.back();
   }
@@ -107,18 +119,54 @@ export default function AddTransaction() {
           <Text style={styles.calcError}>Invalid expression</Text>
         )}
 
-        {/* Merchant */}
-        <Field label="Merchant">
-          <TextInput
-            style={styles.input}
-            value={merchant}
-            onChangeText={setMerchant}
-            placeholder="Swiggy, Amazon, Metro…"
-            placeholderTextColor={colors.textTer}
-            selectionColor={colors.primary}
-            keyboardType="default"
-            returnKeyType="next"
-          />
+        {/* Expense type */}
+        <Field label="Expense type">
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.cardScroll} keyboardShouldPersistTaps="handled">
+            {expenseTypes.map((e) => {
+              const on = e.name === expenseType;
+              return (
+                <TouchableOpacity
+                  key={e.id}
+                  style={[styles.cardChip, on && { borderColor: colors.primary }]}
+                  onPress={() => setExpenseType(e.name)}
+                  activeOpacity={0.7}
+                >
+                  <Text style={[styles.chipText, on && styles.chipTextOn]}>{e.name}</Text>
+                </TouchableOpacity>
+              );
+            })}
+            <TouchableOpacity
+              style={[styles.cardChip, styles.addChip]}
+              onPress={() => setAddingType(true)}
+              activeOpacity={0.7}
+            >
+              <Ionicons name="add" size={16} color={colors.primary} />
+              <Text style={[styles.chipText, { color: colors.primary }]}>New</Text>
+            </TouchableOpacity>
+          </ScrollView>
+          {addingType && (
+            <View style={styles.addTypeRow}>
+              <TextInput
+                style={[styles.input, { flex: 1 }]}
+                value={newType}
+                onChangeText={setNewType}
+                placeholder="e.g. groceries, dates, movie snacks"
+                placeholderTextColor={colors.textTer}
+                selectionColor={colors.primary}
+                autoFocus
+                returnKeyType="done"
+                onSubmitEditing={handleAddType}
+              />
+              <TouchableOpacity
+                style={[styles.addTypeBtn, !newType.trim() && styles.saveBtnDis]}
+                onPress={handleAddType}
+                disabled={!newType.trim()}
+                activeOpacity={0.85}
+              >
+                <Text style={styles.saveBtnText}>Add</Text>
+              </TouchableOpacity>
+            </View>
+          )}
         </Field>
 
         {/* Card selector */}
@@ -248,6 +296,9 @@ const styles = StyleSheet.create({
   chipDot: { width: 8, height: 8, borderRadius: r.full },
   chipText: { fontSize: 14, fontFamily: font.medium, color: colors.textSec },
   chipTextOn: { color: colors.text, fontFamily: font.semibold },
+  addChip: { gap: 3, borderColor: colors.border },
+  addTypeRow: { flexDirection: 'row', alignItems: 'center', gap: sp.sm, marginTop: sp.sm },
+  addTypeBtn: { backgroundColor: colors.primary, paddingHorizontal: sp.md, height: 52, borderRadius: r.md, alignItems: 'center', justifyContent: 'center' },
   dateFmt: { fontSize: 11, fontFamily: font.regular, color: colors.textTer, marginTop: 6 },
   monthSelect: {
     height: 52, backgroundColor: colors.surface, borderRadius: r.md,

@@ -15,10 +15,25 @@ export interface TxRow {
   card_color: string;
   amount: number;
   merchant: string;
+  expense_type: string; // sub-category; falls back to merchant for legacy rows
   note: string | null;
   payable_month: string; // YYYY-MM
   created_at: string;
   is_counted: number;
+}
+
+export interface BucketRow {
+  id: string;
+  name: string;
+  color: string;
+  created_at: string;
+}
+
+export interface ExpenseTypeRow {
+  id: string;
+  name: string;
+  bucket_id: string | null; // null ⇒ Unbucketed
+  created_at: string;
 }
 
 const db = () => firestore();
@@ -91,13 +106,16 @@ export async function getAllTransactions(uid: string): Promise<TxRow[]> {
     const payable = data.payable_month
       ?? (typeof data.transacted_at === 'string' ? data.transacted_at.slice(0, 7) : null)
       ?? (typeof data.created_at === 'string' ? data.created_at.slice(0, 7) : '');
+    // Legacy rows only have a free-text merchant; treat it as the expense type.
+    const expenseType = data.expense_type ?? data.merchant ?? '';
     return {
       id: d.id,
       card_id: data.card_id,
       card_name: card.name,
       card_color: card.color,
       amount: data.amount,
-      merchant: data.merchant,
+      merchant: data.merchant ?? '',
+      expense_type: expenseType,
       note: data.note ?? null,
       payable_month: payable,
       created_at: data.created_at,
@@ -108,10 +126,12 @@ export async function getAllTransactions(uid: string): Promise<TxRow[]> {
 
 export async function insertTransaction(
   uid: string, id: string, cardId: string, amount: number,
-  merchant: string, note: string | null, payableMonth: string,
+  expenseType: string, note: string | null, payableMonth: string,
 ) {
   await db().collection('users').doc(uid).collection('transactions').doc(id).set({
-    card_id: cardId, amount, merchant,
+    card_id: cardId, amount,
+    expense_type: expenseType,
+    merchant: expenseType, // mirror for back-compat with legacy merchant reads
     note: note ?? null,
     payable_month: payableMonth,
     created_at: new Date().toISOString(),
@@ -126,4 +146,79 @@ export async function toggleTransaction(uid: string, id: string, isCounted: numb
 
 export async function deleteTransaction(uid: string, id: string) {
   await db().collection('users').doc(uid).collection('transactions').doc(id).delete();
+}
+
+// ─── Buckets ──────────────────────────────────────────────────────────────────
+
+export async function getBuckets(uid: string): Promise<BucketRow[]> {
+  const snap = await db().collection('users').doc(uid).collection('buckets')
+    .orderBy('created_at', 'asc').get();
+  return snap.docs.map(d => ({ id: d.id, ...d.data() } as BucketRow));
+}
+
+export async function insertBucket(uid: string, id: string, name: string, color: string) {
+  await db().collection('users').doc(uid).collection('buckets').doc(id)
+    .set({ name, color, created_at: new Date().toISOString() });
+}
+
+export async function updateBucket(uid: string, id: string, name: string, color: string) {
+  await db().collection('users').doc(uid).collection('buckets').doc(id).update({ name, color });
+}
+
+// Deleting a bucket unmaps (does not delete) its expense types.
+export async function deleteBucket(uid: string, id: string) {
+  const typeSnap = await db().collection('users').doc(uid).collection('expense_types')
+    .where('bucket_id', '==', id).get();
+  await Promise.all(typeSnap.docs.map(d => d.ref.update({ bucket_id: null })));
+  await db().collection('users').doc(uid).collection('buckets').doc(id).delete();
+}
+
+// ─── Expense types ────────────────────────────────────────────────────────────
+
+export async function getExpenseTypes(uid: string): Promise<ExpenseTypeRow[]> {
+  const snap = await db().collection('users').doc(uid).collection('expense_types')
+    .orderBy('created_at', 'asc').get();
+  return snap.docs.map(d => ({ id: d.id, ...d.data(), bucket_id: d.data().bucket_id ?? null } as ExpenseTypeRow));
+}
+
+export async function insertExpenseType(uid: string, id: string, name: string, bucketId: string | null) {
+  await db().collection('users').doc(uid).collection('expense_types').doc(id)
+    .set({ name, bucket_id: bucketId ?? null, created_at: new Date().toISOString() });
+}
+
+export async function setExpenseTypeBucket(uid: string, id: string, bucketId: string | null) {
+  await db().collection('users').doc(uid).collection('expense_types').doc(id)
+    .update({ bucket_id: bucketId ?? null });
+}
+
+// Rename an expense type and rewrite matching transactions (name is the join key).
+export async function renameExpenseType(uid: string, id: string, oldName: string, newName: string) {
+  await db().collection('users').doc(uid).collection('expense_types').doc(id).update({ name: newName });
+  const txSnap = await db().collection('users').doc(uid).collection('transactions')
+    .where('expense_type', '==', oldName).get();
+  await Promise.all(txSnap.docs.map(d => d.ref.update({ expense_type: newName, merchant: newName })));
+}
+
+export async function deleteExpenseType(uid: string, id: string) {
+  await db().collection('users').doc(uid).collection('expense_types').doc(id).delete();
+}
+
+// One-time (idempotent) seed: turn distinct transaction expense types (merchant
+// fallback) into expense_type docs so legacy spends show up in the picker / mapping.
+export async function seedExpenseTypesFromTransactions(uid: string): Promise<boolean> {
+  const [txs, existing] = await Promise.all([getAllTransactions(uid), getExpenseTypes(uid)]);
+  const known = new Set(existing.map(e => e.name));
+  const missing = new Set<string>();
+  for (const t of txs) {
+    const name = (t.expense_type ?? '').trim();
+    if (name && !known.has(name)) missing.add(name);
+  }
+  if (missing.size === 0) return false;
+  const batch = db().batch();
+  for (const name of missing) {
+    const ref = db().collection('users').doc(uid).collection('expense_types').doc();
+    batch.set(ref, { name, bucket_id: null, created_at: new Date().toISOString() });
+  }
+  await batch.commit();
+  return true;
 }

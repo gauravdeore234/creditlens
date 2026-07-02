@@ -4,11 +4,16 @@ import {
   getAllSettings, saveBudget, saveSelectedMonth,
   getCards, insertCard, updateCard, deleteCard, CardRow,
   getAllTransactions, insertTransaction, toggleTransaction, deleteTransaction, TxRow,
+  getBuckets, insertBucket, updateBucket, deleteBucket, BucketRow,
+  getExpenseTypes, insertExpenseType, setExpenseTypeBucket, renameExpenseType, deleteExpenseType, ExpenseTypeRow,
+  seedExpenseTypesFromTransactions,
 } from './db/firestore';
 import { cycleForMonth, currentMonthKey, Cycle, uuid } from './utils/cycle';
 import { CARD_COLORS } from './theme';
 
-export type { CardRow, TxRow };
+export type { CardRow, TxRow, BucketRow, ExpenseTypeRow };
+
+export const UNBUCKETED = { id: 'unbucketed', name: 'Unbucketed', color: '#56555A' };
 
 export interface Summary {
   cycle: Cycle;
@@ -17,6 +22,7 @@ export interface Summary {
   remaining: number;
   percent: number;
   byCard: { card_id: string; card_name: string; card_color: string; spent: number }[];
+  byBucket: { bucket_id: string | null; bucket_name: string; bucket_color: string; spent: number }[];
   transactions: TxRow[];
 }
 
@@ -37,10 +43,24 @@ interface Store {
   editCard: (id: string, name: string, color: string) => Promise<void>;
   removeCard: (id: string) => Promise<void>;
 
+  buckets: BucketRow[];
+  loadBuckets: () => Promise<void>;
+  addBucket: (name: string) => Promise<void>;
+  editBucket: (id: string, name: string, color: string) => Promise<void>;
+  removeBucket: (id: string) => Promise<void>;
+
+  expenseTypes: ExpenseTypeRow[];
+  loadExpenseTypes: () => Promise<void>;
+  seedExpenseTypes: () => Promise<void>;
+  addExpenseType: (name: string, bucketId?: string | null) => Promise<ExpenseTypeRow | null>;
+  mapExpenseTypeToBucket: (id: string, bucketId: string | null) => Promise<void>;
+  renameExpenseTypeAction: (id: string, oldName: string, newName: string) => Promise<void>;
+  removeExpenseType: (id: string) => Promise<void>;
+
   transactions: TxRow[]; // transactions for the selected payable month
   summary: Summary | null;
   loadTransactions: () => Promise<void>;
-  addTransaction: (cardId: string, amount: number, merchant: string, note: string | null, payableMonth: string) => Promise<void>;
+  addTransaction: (cardId: string, amount: number, expenseType: string, note: string | null, payableMonth: string) => Promise<void>;
   toggleTx: (id: string, current: number) => Promise<void>;
   deleteTx: (id: string) => Promise<void>;
 
@@ -53,6 +73,8 @@ export const useStore = create<Store>((set, get) => ({
   budgetAmount: 0,
   selectedMonth: currentMonthKey(),
   cards: [],
+  buckets: [],
+  expenseTypes: [],
   transactions: [],
   summary: null,
   lastCardId: null,
@@ -62,12 +84,12 @@ export const useStore = create<Store>((set, get) => ({
     // Only reset cached data when the user actually changes, otherwise we'd wipe
     // already-loaded cards/transactions on every refire.
     if (get().uid === uid) return;
-    set({ uid, cards: [], transactions: [], summary: null, budgetAmount: 0, selectedMonth: currentMonthKey() });
+    set({ uid, cards: [], buckets: [], expenseTypes: [], transactions: [], summary: null, budgetAmount: 0, selectedMonth: currentMonthKey() });
   },
 
   signOut: async () => {
     await rnAuth().signOut();
-    set({ uid: null, cards: [], transactions: [], summary: null, budgetAmount: 0, selectedMonth: currentMonthKey() });
+    set({ uid: null, cards: [], buckets: [], expenseTypes: [], transactions: [], summary: null, budgetAmount: 0, selectedMonth: currentMonthKey() });
   },
 
   loadSettings: async () => {
@@ -122,8 +144,86 @@ export const useStore = create<Store>((set, get) => ({
     await get().loadTransactions();
   },
 
+  loadBuckets: async () => {
+    const { uid } = get();
+    if (!uid) return;
+    set({ buckets: await getBuckets(uid) });
+  },
+
+  addBucket: async (name) => {
+    const { uid, buckets } = get();
+    if (!uid) return;
+    const color = CARD_COLORS[buckets.length % CARD_COLORS.length];
+    await insertBucket(uid, uuid(), name, color);
+    set({ buckets: await getBuckets(uid) });
+  },
+
+  editBucket: async (id, name, color) => {
+    const { uid } = get();
+    if (!uid) return;
+    await updateBucket(uid, id, name, color);
+    set({ buckets: await getBuckets(uid) });
+    await get().loadTransactions();
+  },
+
+  removeBucket: async (id) => {
+    const { uid } = get();
+    if (!uid) return;
+    await deleteBucket(uid, id);
+    set({ buckets: await getBuckets(uid), expenseTypes: await getExpenseTypes(uid) });
+    await get().loadTransactions();
+  },
+
+  loadExpenseTypes: async () => {
+    const { uid } = get();
+    if (!uid) return;
+    set({ expenseTypes: await getExpenseTypes(uid) });
+  },
+
+  seedExpenseTypes: async () => {
+    const { uid } = get();
+    if (!uid) return;
+    const seeded = await seedExpenseTypesFromTransactions(uid);
+    if (seeded) set({ expenseTypes: await getExpenseTypes(uid) });
+  },
+
+  addExpenseType: async (name, bucketId = null) => {
+    const { uid, expenseTypes } = get();
+    if (!uid) return null;
+    const existing = expenseTypes.find((e) => e.name.toLowerCase() === name.trim().toLowerCase());
+    if (existing) return existing;
+    const id = uuid();
+    await insertExpenseType(uid, id, name.trim(), bucketId);
+    const fresh = await getExpenseTypes(uid);
+    set({ expenseTypes: fresh });
+    return fresh.find((e) => e.id === id) ?? null;
+  },
+
+  mapExpenseTypeToBucket: async (id, bucketId) => {
+    const { uid } = get();
+    if (!uid) return;
+    await setExpenseTypeBucket(uid, id, bucketId);
+    set({ expenseTypes: await getExpenseTypes(uid) });
+    await get().loadTransactions();
+  },
+
+  renameExpenseTypeAction: async (id, oldName, newName) => {
+    const { uid } = get();
+    if (!uid) return;
+    await renameExpenseType(uid, id, oldName, newName.trim());
+    set({ expenseTypes: await getExpenseTypes(uid) });
+    await get().loadTransactions();
+  },
+
+  removeExpenseType: async (id) => {
+    const { uid } = get();
+    if (!uid) return;
+    await deleteExpenseType(uid, id);
+    set({ expenseTypes: await getExpenseTypes(uid) });
+  },
+
   loadTransactions: async () => {
-    const { uid, budgetAmount, selectedMonth } = get();
+    const { uid, budgetAmount, selectedMonth, buckets, expenseTypes } = get();
     if (!uid) return;
 
     const cycle = cycleForMonth(selectedMonth);
@@ -144,13 +244,38 @@ export const useStore = create<Store>((set, get) => ({
       .map(([card_id, v]) => ({ card_id, ...v }))
       .sort((a, b) => b.spent - a.spent); // highest contribution to spend first
 
-    set({ transactions: txs, summary: { cycle, budget: budgetAmount, spent, remaining, percent, byCard, transactions: txs } });
+    // Bucket-wise: expense_type name → bucket_id, then bucket_id → {name,color}.
+    const typeToBucket: Record<string, string | null> = {};
+    for (const e of expenseTypes) typeToBucket[e.name] = e.bucket_id;
+    const bucketMeta: Record<string, { name: string; color: string }> = {};
+    for (const b of buckets) bucketMeta[b.id] = { name: b.name, color: b.color };
+
+    const byBucketMap: Record<string, { bucket_id: string | null; bucket_name: string; bucket_color: string; spent: number }> = {};
+    for (const t of counted) {
+      const bid = typeToBucket[t.expense_type] ?? null;
+      const key = bid ?? UNBUCKETED.id;
+      if (!byBucketMap[key]) {
+        const meta = bid ? bucketMeta[bid] : null;
+        byBucketMap[key] = {
+          bucket_id: bid,
+          bucket_name: meta?.name ?? UNBUCKETED.name,
+          bucket_color: meta?.color ?? UNBUCKETED.color,
+          spent: 0,
+        };
+      }
+      byBucketMap[key].spent += t.amount;
+    }
+    const byBucket = Object.values(byBucketMap).sort((a, b) => b.spent - a.spent);
+
+    set({ transactions: txs, summary: { cycle, budget: budgetAmount, spent, remaining, percent, byCard, byBucket, transactions: txs } });
   },
 
-  addTransaction: async (cardId, amount, merchant, note, payableMonth) => {
+  addTransaction: async (cardId, amount, expenseType, note, payableMonth) => {
     const { uid } = get();
     if (!uid) return;
-    await insertTransaction(uid, uuid(), cardId, amount, merchant, note, payableMonth);
+    await insertTransaction(uid, uuid(), cardId, amount, expenseType, note, payableMonth);
+    // Ensure a newly-used expense type exists in the mapping list.
+    await get().addExpenseType(expenseType);
     await get().loadTransactions();
   },
 
