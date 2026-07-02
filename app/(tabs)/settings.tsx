@@ -1,4 +1,4 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useMemo } from 'react';
 import {
   View, Text, ScrollView, StyleSheet, TouchableOpacity,
   Alert, Modal, TextInput,
@@ -135,7 +135,23 @@ export default function Settings() {
     ]);
   }
 
-  const bucketName = (id: string | null) => (id ? buckets.find((b) => b.id === id)?.name ?? 'Unbucketed' : 'Unbucketed');
+  // Group expense types by bucket, unbucketed first, then buckets in their order.
+  // Types pointing at a missing bucket are treated as unbucketed. Empty groups skipped.
+  const expenseTypeGroups = useMemo(() => {
+    const bucketIds = new Set(buckets.map((b) => b.id));
+    const isUnbucketed = (e: (typeof expenseTypes)[number]) => !e.bucket_id || !bucketIds.has(e.bucket_id);
+    const groups: { key: string; title: string; color: string | null; items: typeof expenseTypes }[] = [];
+
+    const unbucketed = expenseTypes.filter(isUnbucketed);
+    if (unbucketed.length > 0) {
+      groups.push({ key: 'unbucketed', title: 'Unbucketed', color: null, items: unbucketed });
+    }
+    for (const b of buckets) {
+      const items = expenseTypes.filter((e) => e.bucket_id === b.id);
+      if (items.length > 0) groups.push({ key: b.id, title: b.name, color: b.color, items });
+    }
+    return groups;
+  }, [expenseTypes, buckets]);
 
   return (
     <ScrollView style={styles.root} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
@@ -209,25 +225,38 @@ export default function Settings() {
         </TouchableOpacity>
       </View>
 
-      {/* Expense types */}
+      {/* Expense types — grouped by bucket, unbucketed first */}
       <Text style={[styles.sectionLabel, { marginTop: sp.xl }]}>EXPENSE TYPES</Text>
       <Text style={styles.budgetHint}>Tap to assign a bucket or rename. Long-press to remove.</Text>
-      <View style={[styles.cardsCard, { marginTop: sp.sm }]}>
-        {expenseTypes.length === 0 && <Text style={styles.noCards}>No expense types yet. Add spends to create them.</Text>}
-        {expenseTypes.map((e, i) => (
-          <TouchableOpacity
-            key={e.id}
-            style={[styles.cardRow, i > 0 && styles.cardRowBorder]}
-            activeOpacity={0.7}
-            onPress={() => openEditType(e)}
-            onLongPress={() => confirmRemoveType(e.id, e.name)}
-          >
-            <Text style={styles.cardName}>{e.name}</Text>
-            <Text style={styles.etBucket}>{bucketName(e.bucket_id)}</Text>
-            <Ionicons name="chevron-forward" size={16} color={colors.textTer} />
-          </TouchableOpacity>
-        ))}
-      </View>
+      {expenseTypes.length === 0 ? (
+        <View style={[styles.cardsCard, { marginTop: sp.sm }]}>
+          <Text style={styles.noCards}>No expense types yet. Add spends to create them.</Text>
+        </View>
+      ) : (
+        expenseTypeGroups.map((group) => (
+          <View key={group.key}>
+            <View style={styles.groupHead}>
+              <View style={[styles.colorDot, { backgroundColor: group.color ?? colors.textTer }]} />
+              <Text style={styles.groupTitle}>{group.title}</Text>
+              <Text style={styles.groupCount}>{group.items.length}</Text>
+            </View>
+            <View style={styles.cardsCard}>
+              {group.items.map((e, i) => (
+                <TouchableOpacity
+                  key={e.id}
+                  style={[styles.cardRow, i > 0 && styles.cardRowBorder]}
+                  activeOpacity={0.7}
+                  onPress={() => openEditType(e)}
+                  onLongPress={() => confirmRemoveType(e.id, e.name)}
+                >
+                  <Text style={styles.cardName}>{e.name}</Text>
+                  <Ionicons name="chevron-forward" size={16} color={colors.textTer} />
+                </TouchableOpacity>
+              ))}
+            </View>
+          </View>
+        ))
+      )}
 
       {/* Sign out */}
       <TouchableOpacity style={styles.signOutBtn} onPress={confirmSignOut} activeOpacity={0.7}>
@@ -442,6 +471,9 @@ const styles = StyleSheet.create({
   colorChip: { width: 34, height: 34, borderRadius: r.full },
   colorChipOn: { borderWidth: 3, borderColor: colors.text },
   etBucket: { fontSize: 13, fontFamily: font.regular, color: colors.textSec, marginRight: sp.sm },
+  groupHead: { flexDirection: 'row', alignItems: 'center', gap: sp.sm, marginTop: sp.md, marginBottom: sp.sm, paddingHorizontal: sp.xs },
+  groupTitle: { flex: 1, fontSize: 12, fontFamily: font.semibold, color: colors.textSec, letterSpacing: 0.5 },
+  groupCount: { fontSize: 12, fontFamily: font.mono, color: colors.textTer },
   bucketChip: {
     flexDirection: 'row', alignItems: 'center', gap: 6,
     paddingHorizontal: sp.md, height: 38, borderRadius: r.full,
