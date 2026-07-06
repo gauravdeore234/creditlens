@@ -86,6 +86,7 @@ export default function RootLayout() {
         <Stack.Screen name="add-transaction" options={{ presentation: 'modal' }} />
         <Stack.Screen name="bucket/[id]" />
         <Stack.Screen name="expense-type/[name]" />
+        <Stack.Screen name="transaction/[id]" options={{ presentation: 'modal' }} />
       </Stack>
     </>
   );

@@ -11,12 +11,13 @@ interface Section { id: string; title: string; color: string; cardTotal: number;
 // Memoized row — only re-renders when its own transaction changes, which keeps
 // long lists smooth on low-RAM devices (toggling one row won't re-render the rest).
 const Row = React.memo(function Row({
-  item, onToggle, onDelete,
-}: { item: TxRow; onToggle: (id: string, cur: number) => void; onDelete: (id: string) => void }) {
+  item, onToggle, onDelete, onOpen,
+}: { item: TxRow; onToggle: (id: string, cur: number) => void; onDelete: (id: string) => void; onOpen: (id: string) => void }) {
   const date = new Date(item.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
   return (
     <TouchableOpacity
       activeOpacity={0.7}
+      onPress={() => onOpen(item.id)}
       onLongPress={() => onDelete(item.id)}
       style={[styles.row, !item.is_counted && styles.rowDim]}
     >
@@ -68,9 +69,12 @@ export default function Transactions() {
     })
     .sort((a, b) => b.cardTotal - a.cardTotal), [cards, transactions, collapsed]);
 
+  const openDetail = useCallback((id: string) =>
+    router.push({ pathname: '/transaction/[id]', params: { id } }), [router]);
+
   const renderItem = useCallback(({ item }: { item: TxRow }) => (
-    <Row item={item} onToggle={toggleTx} onDelete={confirmDelete} />
-  ), [toggleTx, confirmDelete]);
+    <Row item={item} onToggle={toggleTx} onDelete={confirmDelete} onOpen={openDetail} />
+  ), [toggleTx, confirmDelete, openDetail]);
 
   return (
     <View style={styles.root}>

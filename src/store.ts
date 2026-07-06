@@ -3,7 +3,7 @@ import rnAuth from '@react-native-firebase/auth';
 import {
   getAllSettings, saveBudget, saveSelectedMonth,
   getCards, insertCard, updateCard, deleteCard, CardRow,
-  getAllTransactions, insertTransaction, toggleTransaction, deleteTransaction, TxRow,
+  getAllTransactions, insertTransaction, updateTransaction as dbUpdateTransaction, toggleTransaction, deleteTransaction, TxRow,
   getBuckets, insertBucket, updateBucket, deleteBucket, BucketRow,
   getExpenseTypes, insertExpenseType, setExpenseTypeBucket, renameExpenseType, deleteExpenseType, ExpenseTypeRow,
   seedExpenseTypesFromTransactions,
@@ -60,7 +60,8 @@ interface Store {
   transactions: TxRow[]; // transactions for the selected payable month
   summary: Summary | null;
   loadTransactions: () => Promise<void>;
-  addTransaction: (cardId: string, amount: number, expenseType: string, note: string | null, payableMonth: string) => Promise<void>;
+  addTransaction: (cardId: string, amount: number, expenseType: string, note: string | null, payableMonth: string, amountExpr?: string | null) => Promise<void>;
+  updateTransaction: (id: string, fields: { cardId: string; amount: number; expenseType: string; note: string | null; payableMonth: string; amountExpr: string | null }) => Promise<void>;
   toggleTx: (id: string, current: number) => Promise<void>;
   deleteTx: (id: string) => Promise<void>;
 
@@ -270,12 +271,21 @@ export const useStore = create<Store>((set, get) => ({
     set({ transactions: txs, summary: { cycle, budget: budgetAmount, spent, remaining, percent, byCard, byBucket, transactions: txs } });
   },
 
-  addTransaction: async (cardId, amount, expenseType, note, payableMonth) => {
+  addTransaction: async (cardId, amount, expenseType, note, payableMonth, amountExpr = null) => {
     const { uid } = get();
     if (!uid) return;
-    await insertTransaction(uid, uuid(), cardId, amount, expenseType, note, payableMonth);
+    await insertTransaction(uid, uuid(), cardId, amount, expenseType, note, payableMonth, amountExpr);
     // Ensure a newly-used expense type exists in the mapping list.
     await get().addExpenseType(expenseType);
+    await get().loadTransactions();
+  },
+
+  updateTransaction: async (id, fields) => {
+    const { uid } = get();
+    if (!uid) return;
+    await dbUpdateTransaction(uid, id, fields);
+    // Ensure the (possibly new) expense type exists in the mapping list.
+    await get().addExpenseType(fields.expenseType);
     await get().loadTransactions();
   },
 

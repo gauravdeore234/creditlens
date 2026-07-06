@@ -14,6 +14,7 @@ export interface TxRow {
   card_name: string;
   card_color: string;
   amount: number;
+  amount_expr: string | null; // original BODMAS expression typed; null for legacy rows
   merchant: string;
   expense_type: string; // sub-category; falls back to merchant for legacy rows
   note: string | null;
@@ -114,6 +115,7 @@ export async function getAllTransactions(uid: string): Promise<TxRow[]> {
       card_name: card.name,
       card_color: card.color,
       amount: data.amount,
+      amount_expr: data.amount_expr ?? null,
       merchant: data.merchant ?? '',
       expense_type: expenseType,
       note: data.note ?? null,
@@ -127,15 +129,32 @@ export async function getAllTransactions(uid: string): Promise<TxRow[]> {
 export async function insertTransaction(
   uid: string, id: string, cardId: string, amount: number,
   expenseType: string, note: string | null, payableMonth: string,
+  amountExpr: string | null = null,
 ) {
   await db().collection('users').doc(uid).collection('transactions').doc(id).set({
     card_id: cardId, amount,
+    amount_expr: amountExpr ?? null,
     expense_type: expenseType,
     merchant: expenseType, // mirror for back-compat with legacy merchant reads
     note: note ?? null,
     payable_month: payableMonth,
     created_at: new Date().toISOString(),
     is_counted: 1,
+  });
+}
+
+export async function updateTransaction(
+  uid: string, id: string,
+  fields: { cardId: string; amount: number; expenseType: string; note: string | null; payableMonth: string; amountExpr: string | null },
+) {
+  await db().collection('users').doc(uid).collection('transactions').doc(id).update({
+    card_id: fields.cardId,
+    amount: fields.amount,
+    amount_expr: fields.amountExpr ?? null,
+    expense_type: fields.expenseType,
+    merchant: fields.expenseType, // mirror for back-compat with legacy merchant reads
+    note: fields.note ?? null,
+    payable_month: fields.payableMonth,
   });
 }
 
